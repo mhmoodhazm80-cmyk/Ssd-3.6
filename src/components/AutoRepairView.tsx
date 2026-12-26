@@ -478,6 +478,44 @@ echo "AUTO-REPAIR COMPLETED FOR $DEV (${family.shortLabel})!"`;
           />
         </section>
       </div>
+
+      {/* Restored Essential Actions: Full Drive Rewrite & Format All + Remove 4GB */}
+      <section className="rounded-xl border border-red-500/40 bg-white dark:bg-[#101015] p-5 space-y-4">
+        <div className="space-y-1">
+          <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">
+            إعادة كتابة الهارد بالكامل + فرمتة كاملة وإزالة 4GB (Linux &amp; Windows)
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-zinc-400">
+            الميزتان المطلوبتان دائماً لإنقاذ الهاردات البطيئة أو التي ترفض الفورمات في بداية أو نهاية القرص.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-red-500">
+              1) إعادة كتابة الهارد بالكامل (Full Drive Rewrite 0x00)
+            </div>
+            <CodeBlock
+              code={`# Linux (Root): Full zero rewrite at 16MB direct buffer\nsudo dd if=/dev/zero of="${devicePath}" bs=16M oflag=direct conv=noerror,sync,fsync status=progress\nsync\n\n# Windows Admin DiskPart (replace 1 with target disk!):\n(echo select disk 1 & echo attributes disk clear readonly & echo online disk & echo clean all) | diskpart`}
+              title="full_rewrite_all.sh / diskpart"
+              language="bash"
+              maxHeightClass="max-h-56"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-amber-500">
+              2) فرمتة كل حاجة + إزالة 4GB ليعمل الهارد بثبات
+            </div>
+            <CodeBlock
+              code={`# Linux (Remove last 4GB & format NTFS):\nTOT_MB=$(( $(sudo blockdev --getsz "${devicePath}") / 2048 ))\nNEW_MB=$(( TOT_MB - 4096 ))\nsudo wipefs -a -f "${devicePath}"; sudo sgdisk --zap-all "${devicePath}"\nsudo parted -s "${devicePath}" mklabel gpt mkpart primary ntfs 1MiB \${NEW_MB}MiB\nsudo partprobe "${devicePath}"; sleep 1; sudo mkfs.ntfs -Q -L "GENIUS_4GTRIM" "${devicePath}1"\n\n# Windows Admin PowerShell (replace 1 with target disk!):\nClear-Disk -Number 1 -RemoveData -RemoveOEM -Confirm:$false\nInitialize-Disk -Number 1 -PartitionStyle GPT\n$sz = (Get-Disk -Number 1).Size - 4GB\nNew-Partition -DiskNumber 1 -Size $sz -AssignDriveLetter | Format-Volume -FileSystem NTFS -NewFileSystemLabel "GENIUS_4GTRIM" -Confirm:$false`}
+              title="format_remove_4gb.sh / ps1"
+              language="bash"
+              maxHeightClass="max-h-56"
+            />
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

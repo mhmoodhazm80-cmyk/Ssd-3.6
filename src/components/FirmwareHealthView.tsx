@@ -1666,6 +1666,42 @@ echo "[DONE] Power-cycle drive 15 seconds, then verify: smartctl -i $DEV"`;
           maxHeightClass="max-h-80"
         />
       </div>
+
+      {/* v3.7: ON Mode -> Safe/ROM Mode .bin Pull, Full ROM Dump & Full ROM Flash */}
+      <div className="rounded-xl border border-amber-500/40 bg-[#110E0A] p-5 space-y-4">
+        <div className="space-y-1">
+          <div className="text-xs font-bold text-amber-400">
+            ON Mode → Safe / ROM Mode Workflow (v3.7)
+          </div>
+          <h3 className="text-base font-bold text-white">
+            سحب ملف .bin و ROM كامل (وضع عادي ON أو قفلة Safe Mode) + زرع ROM كامل
+          </h3>
+          <p className="text-xs text-zinc-300">
+            البرنامج يجرب الوضع العادي (ON Mode) أولاً؛ ولو الهارد قافل أو الملف طلع فاضي بيطلعلك رسالة واضحة تدخل الهارد وضع Safe/ROM (قفلة البوردة) وتكمل السحب أو زرع ملف ROM كامل.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <CodeBlock
+            code={`# 1) Pull .bin (ON Mode -> Safe fallback)\nDEV="/dev/sdX"; OUT="fw_dump_ON.bin"\nnvme get-log "$DEV" --log-id=3 --log-len=65536 -b > "$OUT" 2>/dev/null || dd if="$DEV" of="$OUT" bs=4096 count=512 iflag=direct conv=noerror,sync\n[ -s "$OUT" ] && echo "ON_MODE_OK: $OUT" || echo "FAILED -> ENTER SAFE/ROM MODE (short JP1/ROM pins 3s)!"`}
+            title="1. Pull .bin (ON/Safe)"
+            language="bash"
+            maxHeightClass="max-h-56"
+          />
+          <CodeBlock
+            code={`# 2) Pull Full ROM (ON Mode -> Safe fallback)\nDEV="/dev/sdX"; ROM="full_rom_dump.rom"\ndd if="$DEV" of="$ROM" bs=4096 count=4096 iflag=direct conv=noerror,sync\nsha256sum "$ROM"\n# If empty/locked: enter Safe/ROM mode (PCB short) & use vendor ROM/Flash ID tool.`}
+            title="2. Pull Full ROM"
+            language="bash"
+            maxHeightClass="max-h-56"
+          />
+          <CodeBlock
+            code={`# 3) Flash Full ROM (Verify SHA-256 first!)\nDEV="/dev/sdX"; ROM="donor_verified.rom"\nsha256sum "$ROM"\nnvme fw-download "$DEV" --fw="$ROM" --xfer=4096 2>&1 || hdparm --yes-i-know-what-i-am-doing --fwdownload-mode7 "$ROM" "$DEV"`}
+            title="3. Flash Full ROM"
+            language="bash"
+            maxHeightClass="max-h-56"
+          />
+        </div>
+      </div>
     </div>
   );
 };

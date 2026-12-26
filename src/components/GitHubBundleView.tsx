@@ -27,6 +27,7 @@ import {
   MatrixFamilyId,
   TOTAL_MATRIX_SCRIPTS,
 } from '../data/scriptMatrix1000';
+import { TOTAL_EXTRA_SCRIPTS } from '../data/usbFlashMatrix5000';
 import { CodeBlock } from './CodeBlock';
 
 const LOGO_URL = '/assets/aistudio/IMG-20261225-WA0036_a47cbc6c.jpg';
@@ -127,7 +128,7 @@ export const GitHubBundleView: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const totalScriptsAll = REPAIR_SCRIPTS_54.length + TOTAL_MATRIX_SCRIPTS;
+  const totalScriptsAll = REPAIR_SCRIPTS_54.length + TOTAL_MATRIX_SCRIPTS + TOTAL_EXTRA_SCRIPTS;
 
   return (
     <div className="space-y-6 animate-genius-fade-up">
@@ -149,16 +150,16 @@ export const GitHubBundleView: React.FC = () => {
           </div>
           <div className="space-y-1.5 min-w-0">
             <div className="text-xs text-red-600 dark:text-red-400 font-medium">
-              الإصدار 3.6 أسود × أحمر · عربي/English · تصليح FW من سليم · تقطيع GB محدد · 28+ صيغة استرجاع · بطاريات مطوّرة · 8,054 سكربت
+              الإصدار 3.7 أسود × أحمر · شاشة كاملة 12 تبويباً · عربي/English · فلاشات USB · ON/Safe ROM & .bin · شجرة التعلّم · 13,054 سكربت
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100">
-              مشروع GitHub v3.6 ({totalScriptsAll.toLocaleString('en-US')} سكربت + .exe + .deb)
+              مشروع GitHub v3.7 ({totalScriptsAll.toLocaleString('en-US')} سكربت + .exe + .deb)
             </h1>
             <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed max-w-2xl">
               يضم <span className="tabular font-semibold text-red-500">{totalScriptsAll.toLocaleString('en-US')}</span> سكربتاً جاهزاً
-              (80 عائلة × 100 + 54 أساسي): يشمل <strong>زر لغة عربي/English حي</strong>،
-              <strong>تصليح ملفات الفيرموير من ملف سليم</strong>، <strong>سحب Firmware و SMART (.txt/.json/.csv)</strong>،
-              <strong>تقطيع عدد جيجات محدد</strong>، <strong>استرجاع 28+ صيغة</strong>، و<strong>مختبر بطاريات مطوّر</strong>.
+              (80 عائلة × 100 + 50 عائلة جديدة × 100 + 54 أساسي): تطابق 100% بين <strong>Windows (.exe)</strong> و <strong>Linux (.deb)</strong> بشاشة كاملة،
+              يشمل <strong>مختبر الفلاشات</strong>، <strong>سحب .bin و Full ROM (ON→Safe)</strong>، <strong>إعادة الكتابة الكاملة وإزالة 4GB</strong>،
+              <strong>شجرة التعلّم التفاعلية</strong>، و<strong>قاعدة التحليل بالخلفية</strong>.
             </p>
           </div>
         </div>
@@ -174,7 +175,7 @@ export const GitHubBundleView: React.FC = () => {
           ) : (
             <Download className="w-4 h-4" />
           )}
-          <span>{downloading ? `جاري تجميع ${totalScriptsAll} سكربت...` : 'تحميل ZIP كامل (v3.6)'}</span>
+          <span>{downloading ? `جاري تجميع ${totalScriptsAll} سكربت...` : 'تحميل ZIP كامل (v3.7)'}</span>
         </button>
       </div>
 

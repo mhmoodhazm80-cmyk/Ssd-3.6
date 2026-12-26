@@ -94,7 +94,7 @@ export const TypewriterSplash: React.FC<TypewriterSplashProps> = ({ onFinish }) 
         {/* Greeting Typewriter */}
         <div className="space-y-4">
           <div className="text-xs font-medium tracking-wide text-red-400">
-            EGENIUS NEMESIS v3.6 · مختبر صيانة الهاردات والبطاريات (أسود × أحمر)
+            EGENIUS NEMESIS v3.7 · مختبر الهاردات والفلاشات والبطاريات (أسود × أحمر)
           </div>
           <h1
             className="min-h-[3.2rem] text-xl sm:text-3xl font-bold text-zinc-100 leading-relaxed [text-wrap:balance]"

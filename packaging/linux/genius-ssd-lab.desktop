@@ -1,7 +1,7 @@
 [Desktop Entry]
-Name=Genius SSD & Battery Lab v3.6
-Name[ar]=جينس — مختبر الهاردات والبطاريات v3.6
-Comment=Black & Red C SSD/HDD Suite — Bilingual AR/EN, Smart FW Repair, Cut GB, 28+ Recovery & 8054 Scripts
+Name=EGENIUS NEMESIS v3.7
+Name[ar]=جينس — مختبر الهاردات والفلاشات والبطاريات v3.7
+Comment=Fullscreen 12-Tab Black & Red C Suite — USB Flash, Learn Tree, ON/Safe ROM, 28+ Recovery & 13054 Scripts
 Exec=pkexec /usr/bin/genius-ssd-lab
 Icon=genius-ssd-lab
 Terminal=false

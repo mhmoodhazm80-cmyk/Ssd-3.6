@@ -172,4 +172,6 @@ export type WorkspaceView =
   | 'kb'
   | 'engine'
   | 'controllers'
-  | 'inventory';
+  | 'inventory'
+  | 'usb_flash'
+  | 'learn';

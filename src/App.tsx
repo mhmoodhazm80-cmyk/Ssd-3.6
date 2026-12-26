@@ -17,6 +17,8 @@ import {
   ShieldAlert,
   Sun,
   Terminal,
+  Usb,
+  GraduationCap,
   Wrench,
   X,
   Zap,
@@ -46,6 +48,9 @@ import { UsbEioFixView } from './components/UsbEioFixView';
 import { PartitionSlowLabView } from './components/PartitionSlowLabView';
 import { SafeRomModeView } from './components/SafeRomModeView';
 import { ShopGiftCertificateView } from './components/ShopGiftCertificateView';
+import { UsbFlashLabView } from './components/UsbFlashLabView';
+import { LearnTreeView } from './components/LearnTreeView';
+import { BackgroundDriveMonitor } from './components/BackgroundDriveMonitor';
 import { GENIUS_LOGO_URL, TypewriterSplash } from './components/TypewriterSplash';
 
 const INVENTORY_STORAGE_KEY = 'genius_ssd_inventory_v1';
@@ -97,11 +102,20 @@ const NAV_ITEMS: Array<{
     group: 'core',
   },
   {
+    id: 'usb_flash',
+    label: 'فلاشه (USB Flash)',
+    labelEn: 'USB Flash Lab',
+    description: 'تصليح فلاشات RAW/Write-Protect/4GB',
+    descriptionEn: 'RAW, WP, format, letter & 4GB trim',
+    icon: Usb,
+    group: 'core',
+  },
+  {
     id: 'github',
-    label: 'حزمة GitHub v3.6',
-    labelEn: 'GitHub Bundle v3.6',
-    description: 'C (.exe + .deb) و 8,054 سكربت',
-    descriptionEn: 'C (.exe + .deb) & 8,054 scripts',
+    label: 'حزمة GitHub v3.7',
+    labelEn: 'GitHub Bundle v3.7',
+    description: 'C (.exe + .deb) و 13,054 سكربت',
+    descriptionEn: 'C (.exe + .deb) & 13,054 scripts',
     icon: FolderGit2,
     group: 'core',
   },
@@ -195,6 +209,15 @@ const NAV_ITEMS: Array<{
     icon: HardDrive,
     group: 'tools',
   },
+  {
+    id: 'learn',
+    label: 'تعلم (خريطة الشجرة)',
+    labelEn: 'Learn (Button Tree)',
+    description: 'كل قسم وكل زرار بيعمل إيه وإمتى',
+    descriptionEn: 'Visual guide to every button',
+    icon: GraduationCap,
+    group: 'tools',
+  },
 ];
 
 const GROUP_LABELS: Record<'core' | 'labs' | 'tools', { ar: string; en: string }> = {
@@ -208,12 +231,14 @@ const VIEW_TITLES: Record<WorkspaceView, { ar: string; en: string }> = {
   usb_eio: { ar: 'إصلاح جذري لخطأ EIO / Failed to probe ومحولات USB (YongzhenWeive)', en: 'USB Bridge / EIO & Failed-to-Probe Fix' },
   part_slow: { ar: 'مختبر أعطال التقسيم وتقطيع GB والبطء (2,000 سكربت)', en: 'Partition, Cut Exact GB & Slow Drive Lab' },
   safe_rom: { ar: 'مختبر السفتي مود / ROM Mode + حلول تقسيم On/Safe Mode', en: 'Safe / ROM Mode & On/Safe Partition Matrix' },
-  github: { ar: 'مشروع GitHub v3.6 — 8,054 سكربت + استرجاع مطوّر + تصليح FW', en: 'GitHub Repo v3.6 — 8,054 Scripts + Win .exe & Linux .deb' },
+  github: { ar: 'مشروع GitHub v3.7 — 13,054 سكربت + Win .exe & Linux .deb متطابقين', en: 'GitHub Repo v3.7 — 13,054 Scripts + Full-Parity Win .exe & Linux .deb' },
+  usb_flash: { ar: 'مختبر تصليح الفلاشات الشامل (USB Flash & SD)', en: 'Complete USB Flash & SD Repair Lab' },
+  learn: { ar: 'تعلم — شجرة كل أقسام وزراير البرنامج', en: 'Learn — Visual Tree Guide of Every Section & Button' },
   analyzer: { ar: 'محلل الأعطال', en: 'Drive Fault Analyzer' },
-  recovery: { ar: 'استوديو استرجاع البيانات المستقل v3.6 (28+ صيغة — 100% READ-ONLY)', en: 'Standalone Data Recovery Studio v3.6 (28+ Formats — READ-ONLY)' },
-  firmware: { ar: 'مختبر السوفت وير: تصليح FW من سليم + سحب ومقارنة SMART', en: 'Firmware Repair (Healthy Donor), Strong Pull & SMART Compare' },
+  recovery: { ar: 'استوديو استرجاع البيانات المستقل (28+ صيغة — 100% READ-ONLY)', en: 'Standalone Data Recovery Studio (28+ Formats — READ-ONLY)' },
+  firmware: { ar: 'مختبر السوفت وير: سحب .bin/ROM (ON/Safe) + تصليح FW + مقارنة SMART', en: 'Firmware Lab: ON/Safe .bin & ROM Dump + Donor Repair + SMART Diff' },
   branding: { ar: 'استوديو ختم وبصمة جينس', en: 'Genius Stamp & Warranty Branding' },
-  battery: { ar: 'مختبر بطاريات اللاب توب v3.6 (SMBus / مقاومة داخلية / حد 80%)', en: 'Laptop Battery Lab v3.6 (SMBus / IR / 80% Limiter)' },
+  battery: { ar: 'مختبر بطاريات اللاب توب (SMBus / مقاومة داخلية / حد 80%)', en: 'Laptop Battery Lab (SMBus / IR / 80% Limiter)' },
   shop_gift: { ar: 'هدية جينس: شهادة فحص وضمان العميل وحاسبة أرباح الورشة', en: 'Genius Gift: Customer Warranty Ticket & Profit Calculator' },
   kb: { ar: 'قاعدة المعرفة المحلية', en: 'Local Knowledge Base' },
   engine: { ar: 'مولّد محرك الويندوز ولينكس', en: 'Windows / Linux Engine Builder' },
@@ -449,7 +474,7 @@ export default function App() {
                 {t('جينس Lab', 'Genius Lab')}
               </div>
               <div className="text-[10px] font-mono text-red-600 dark:text-red-500 leading-tight">
-                v3.6 · 8,054 Scripts
+                v3.7 · 13,054 Scripts
               </div>
             </div>
           </button>
@@ -582,17 +607,19 @@ export default function App() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors whitespace-nowrap cursor-pointer animate-genius-glow"
             >
               <FolderGit2 className="w-3.5 h-3.5" />
-              <span>{t('حزمة v3.6 (8,054)', 'v3.6 Pack (8,054)')}</span>
+              <span>{t('حزمة v3.7 (13,054)', 'v3.7 Pack (13,054)')}</span>
             </button>
           </div>
         </header>
 
         {/* Workspace Viewport */}
-        <main className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
+          <BackgroundDriveMonitor onNavigate={navigate} />
           {view === 'auto_repair' && <AutoRepairView />}
           {view === 'usb_eio' && <UsbEioFixView />}
           {view === 'part_slow' && <PartitionSlowLabView />}
           {view === 'safe_rom' && <SafeRomModeView />}
+          {view === 'usb_flash' && <UsbFlashLabView />}
           {view === 'github' && <GitHubBundleView />}
           {view === 'recovery' && <DataRecoveryView />}
           {view === 'firmware' && <FirmwareHealthView />}
@@ -636,6 +663,7 @@ export default function App() {
               onConsumeDraft={handleConsumeDraft}
             />
           )}
+          {view === 'learn' && <LearnTreeView onNavigate={navigate} />}
         </main>
       </div>
 
