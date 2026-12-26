@@ -93,17 +93,27 @@ const GITHUB_WORKFLOW_YML = `name: Build Genius SSD Lab v3.6 (Windows .exe & Ubu
 
 on:
   push:
-    branches: [ main, master ]
-    tags: [ 'v*' ]
   workflow_dispatch:
 
 jobs:
   build-windows:
-    name: Build Windows x64 (.exe + Admin Manifest)
+    name: Build Windows x64 (.exe + Admin Manifest + 8,054 Scripts)
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Node.js (to generate 8,000 matrix scripts)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Generate 8,000 matrix scripts & index.json
+        shell: pwsh
+        run: |
+          if (!(Test-Path "scripts/matrix") -and (Test-Path "tools/export_matrix.ts")) {
+            npx --yes tsx tools/export_matrix.ts
+          }
 
       - name: Setup MSYS2 MinGW-w64
         uses: msys2/setup-msys2@v2
@@ -114,7 +124,7 @@ jobs:
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-binutils
 
-      - name: Compile Admin Manifest & Win32 C app (Black & Red v3.6)
+      - name: Compile Admin Manifest, Logo & Pro 10-Tab Win32 GUI (v3.6)
         shell: msys2 {0}
         run: |
           windres assets/genius.rc -O coff -o genius_res.o
@@ -130,10 +140,11 @@ jobs:
           Copy-Item GeniusSSDLab-v3.6-Windows-x64.exe dist-win/
           Copy-Item scripts/*.ps1 dist-win/scripts/ -ErrorAction SilentlyContinue
           Copy-Item scripts/*.bat dist-win/scripts/ -ErrorAction SilentlyContinue
+          Copy-Item scripts/index.json dist-win/scripts/ -ErrorAction SilentlyContinue
           Copy-Item scripts/matrix/* dist-win/scripts/matrix/ -Recurse -ErrorAction SilentlyContinue
           Copy-Item assets/* dist-win/assets/ -ErrorAction SilentlyContinue
-          Copy-Item tools/* dist-win/ -ErrorAction SilentlyContinue
-          Copy-Item README.md dist-win/
+          Copy-Item tools/genius_battery_reader.py dist-win/ -ErrorAction SilentlyContinue
+          Copy-Item README.md dist-win/ -ErrorAction SilentlyContinue
           Compress-Archive -Path dist-win/* -DestinationPath GeniusSSDLab-v3.6-Windows-x64.zip -Force
 
       - name: Upload Windows artifact
@@ -145,11 +156,22 @@ jobs:
             GeniusSSDLab-v3.6-Windows-x64.zip
 
   build-ubuntu-deb:
-    name: Build Ubuntu / Kali / HorusOS (.deb)
+    name: Build Ubuntu / Kali / HorusOS (.deb + 8,054 Scripts)
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Node.js (to generate 8,000 matrix scripts)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Generate 8,000 matrix scripts & index.json
+        run: |
+          if [ ! -d "scripts/matrix" ] && [ -f "tools/export_matrix.ts" ]; then
+            npx --yes tsx tools/export_matrix.ts
+          fi
 
       - name: Install build dependencies
         run: |

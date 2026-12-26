@@ -1,0 +1,8 @@
+Package: genius-ssd-lab
+Version: 3.6.0
+Section: utils
+Priority: optional
+Architecture: amd64
+Depends: libgtk-3-0, smartmontools, hdparm, nvme-cli, gdisk, parted, ntfs-3g, sg3-utils, python3
+Maintainer: Genius Lab (Eng. Ahmed Sherif) <genius-lab@local>
+Description: Genius SSD & Battery Lab v3.6 — Bilingual AR/EN, Smart FW Repair, Cut Exact GB, Battery SMBus Lab, 28+ Format Recovery, 8054 scripts & Standalone Recovery Studio (--recovery).

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Genius SSD & Battery Lab v3.6
+Name[ar]=جينس — مختبر الهاردات والبطاريات v3.6
+Comment=Black & Red C SSD/HDD Suite — Bilingual AR/EN, Smart FW Repair, Cut GB, 28+ Recovery & 8054 Scripts
+Exec=pkexec /usr/bin/genius-ssd-lab
+Icon=genius-ssd-lab
+Terminal=false
+Type=Application
+Categories=System;Utility;HardwareSettings;
