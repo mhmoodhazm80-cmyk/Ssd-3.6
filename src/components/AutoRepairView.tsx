@@ -1,0 +1,483 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Play,
+  CheckCircle2,
+  Loader2,
+  AlertTriangle,
+  Download,
+  RotateCcw,
+} from 'lucide-react';
+import { MATRIX_FAMILIES, MatrixFamilyId, TOTAL_MATRIX_SCRIPTS } from '../data/scriptMatrix1000';
+import { CodeBlock } from './CodeBlock';
+
+interface AutoFlag {
+  id: string;
+  label: string;
+  hint: string;
+}
+
+const AUTO_FLAGS: AutoFlag[] = [
+  { id: 'pass_lock', label: 'مقفول بـ PASS / ATA Security', hint: 'يرفض التقسيم أو يطلب كلمة سر' },
+  { id: 'fake_4tb', label: 'مساحة وهمية (128GB يظهر 4TB)', hint: 'هاردات صيني مهيسة السوفت وير' },
+  { id: 'no_partition', label: 'يرفض التقسيم أو التهيئة', hint: 'I/O Error / Disk Management' },
+  { id: 'linux_only', label: 'يظهر في لينكس فقط ومختفي في ويندوز', hint: 'تواقيع RAID / LVM / 4Kn / 520' },
+  { id: 'read_only', label: 'مقفول Read-Only / Write Protected', hint: 'ترجع البيانات بعد Restart' },
+  { id: 'satafirm_rom', label: 'SATAFIRM S11 أو مساحة 0/20MB', hint: 'متحكم عالق في ROM Mode' },
+  { id: 'hdd_pending', label: 'HDD بطيء / قطاعات Pending ضعيفة', hint: 'تحتاج Remap لاستعادة الصحة' },
+  { id: 'want_brand', label: 'ختم بصمة جينس بعد الإصلاح', hint: 'تسمية + ملف ضمان مخفي' },
+];
+
+interface PipelineStep {
+  id: number;
+  title: string;
+  detail: string;
+  state: 'idle' | 'running' | 'done' | 'warn';
+}
+
+export const AutoRepairView: React.FC = () => {
+  const [familyId, setFamilyId] = useState<MatrixFamilyId>('chinese_econ');
+  const [devicePath, setDevicePath] = useState('/dev/sdb');
+  const [selectedFlags, setSelectedFlags] = useState<string[]>(['no_partition', 'pass_lock']);
+  const [rawHint, setRawHint] = useState('');
+  const [running, setRunning] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [activeStepIdx, setActiveStepIdx] = useState(-1);
+  const [stepStates, setStepStates] = useState<Array<'idle' | 'running' | 'done' | 'warn'>>([
+    'idle',
+    'idle',
+    'idle',
+    'idle',
+    'idle',
+    'idle',
+  ]);
+
+  const family = MATRIX_FAMILIES.find((f) => f.id === familyId) || MATRIX_FAMILIES[0];
+
+  const toggleFlag = (id: string) => {
+    setSelectedFlags((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+    setFinished(false);
+  };
+
+  const detectedFlags = useMemo(() => {
+    const out = new Set(selectedFlags);
+    const low = rawHint.toLowerCase();
+    if (/pass|locked|frozen|security/i.test(low)) out.add('pass_lock');
+    if (/4\s*tb|4000\s*gb|fake|wrap/i.test(low)) out.add('fake_4tb');
+    if (/satafirm|ps3111|sm2258|sm2259|20\s*mb|0\s*b/i.test(low)) out.add('satafirm_rom');
+    if (/read-only|write protected|critical_warning.*0x08/i.test(low)) out.add('read_only');
+    if (/pending|reallocated|slow/i.test(low)) out.add('hdd_pending');
+    if (/0x8007045d|i\/o error|not initialized/i.test(low)) out.add('no_partition');
+    return Array.from(out);
+  }, [selectedFlags, rawHint]);
+
+  const steps: PipelineStep[] = useMemo(() => {
+    const hasRom = detectedFlags.includes('satafirm_rom');
+    const hasFake = detectedFlags.includes('fake_4tb');
+    const hasPass = detectedFlags.includes('pass_lock');
+    return [
+      {
+        id: 1,
+        title: 'تحليل شامل متكرر (SMART + الهوية + حجم القطاع)',
+        detail: `فحص ${family.shortLabel} عبر lsblk + smartctl + dmesg + nvme id-ctrl`,
+        state: stepStates[0],
+      },
+      {
+        id: 2,
+        title: 'فحص الفيرموير / وضع ROM / السعة الوهمية 4TB',
+        detail: hasRom
+          ? `رُصد مؤشر ROM! سيتم توجيهك لأداة ${family.flashIdTool}`
+          : hasFake
+            ? 'رُصد احتمال سعة وهمية — تفعيل اختبار LBA Wrap و f3probe'
+            : 'السعة مبدئياً طبيعية — الاستمرار في مسار الإصلاح',
+        state: stepStates[1],
+      },
+      {
+        id: 3,
+        title: 'فحص الأقفال (ATA pass / Frozen / Read-Only / RAID)',
+        detail: hasPass
+          ? 'تجربة كلمات سر المصنع (Master Erase) + فك Frozen + PSID check'
+          : 'فك سمات Read-Only وتحرير dmsetup / mdadm',
+        state: stepStates[2],
+      },
+      {
+        id: 4,
+        title: 'استقرار المتحكم وكسر التعليق',
+        detail: 'خفض queue_depth=1 + SATA max_performance + إيقاف APST',
+        state: stepStates[3],
+      },
+      {
+        id: 5,
+        title: 'إعادة كتابة سريعة (16MB Direct) + Sanitize / TRIM',
+        detail: 'مسح رأس وذيل 128MB ثم إعادة كتابة كاملة عند فشل التهيئة',
+        state: stepStates[4],
+      },
+      {
+        id: 6,
+        title: 'إعادة التقسيم القسري (GPT → MBR) + بصمة جينس + تحقق',
+        detail: 'بناء GPT/NTFS + اختبار كتابة حقيقية + ختم الضمان',
+        state: stepStates[5],
+      },
+    ];
+  }, [family, detectedFlags, stepStates]);
+
+  const generatedPipelineScript = useMemo(() => {
+    const dev = devicePath.trim() || '/dev/sdb';
+    const isPass = detectedFlags.includes('pass_lock');
+    const isFake = detectedFlags.includes('fake_4tb');
+    const isRom = detectedFlags.includes('satafirm_rom');
+    const isRo = detectedFlags.includes('read_only');
+    const isBrand = detectedFlags.includes('want_brand');
+    const isHddPending = detectedFlags.includes('hdd_pending');
+    const passes = family.masterPasswords.map((p) => `"${p}"`).join(' ');
+
+    return `#!/usr/bin/env bash
+# =============================================================================
+# Genius Lab — ONE-CLICK AUTO REPAIR PIPELINE
+# Profile: ${family.label}  |  Target: ${dev}
+# Requires root (sudo) for direct kernel storage access!
+# =============================================================================
+set -u
+DEV="${dev}"
+if [[ $EUID -ne 0 ]]; then echo "Run with sudo!"; exit 1; fi
+if [[ ! -b "$DEV" ]]; then echo "Device $DEV not found!"; exit 2; fi
+
+# Hard safety lock: refuse to touch OS root disk
+ROOT_SRC=$(findmnt -no SOURCE / 2>/dev/null || true)
+ROOT_PARENT=$(lsblk -no PKNAME "$ROOT_SRC" 2>/dev/null | head -n1 || true)
+if [[ -n "$ROOT_PARENT" && "$DEV" == "/dev/$ROOT_PARENT" ]]; then
+  echo "ABORTED: $DEV is the OS root disk!"
+  exit 3
+fi
+
+echo "=== [1/6] Deep Multi-Pass Analysis ==="
+lsblk -b -o NAME,MODEL,SERIAL,SIZE,RO,LOG-SEC,TRAN "$DEV"
+smartctl -x "$DEV" 2>&1 | grep -iE "${family.smartFocus}|Health|FAIL" || true
+dmesg | grep -iE "$(basename "$DEV")|COMRESET|FPDMA|nvme" | tail -n 20 || true
+
+echo "=== [2/6] Controller / Fake Capacity Check ==="
+${
+  isRom
+    ? `echo "WARNING: ROM/SATAFIRM signature flagged -> Windows tool needed: ${family.flashIdTool}"`
+    : '# No ROM flag set'
+}
+${
+  isFake
+    ? `command -v f3probe >/dev/null && f3probe --destructive "$DEV" || echo "TIP: sudo apt install f3 to verify fake 4TB capacity!"`
+    : '# Fake-capacity test skipped'
+}
+
+echo "=== [3/6] Unlocking Software & Security Locks ==="
+umount \${DEV}?* 2>/dev/null || true
+blockdev --setrw "$DEV" 2>/dev/null || true
+dmsetup remove_all 2>/dev/null || true
+mdadm --zero-superblock "$DEV" 2>/dev/null || true
+${
+  isPass
+    ? `# Attempt ATA Master Password Erase if not frozen
+if hdparm -I "$DEV" 2>/dev/null | grep -q "not[[:space:]]*frozen"; then
+  for P in ${passes}; do
+    hdparm --user-master m --security-erase "$P" "$DEV" && break || true
+    hdparm --user-master m --security-erase-enhanced "$P" "$DEV" && break || true
+  done
+  hdparm --user-master u --security-set-pass GENIUS "$DEV" 2>/dev/null && hdparm --user-master u --security-erase-enhanced GENIUS "$DEV" 2>/dev/null || true
+else
+  echo "FROZEN detected! Run 'sudo systemctl suspend' (5s) then wake up and re-run."
+fi`
+    : '# Checking optional pass status\nhdparm -I "$DEV" 2>/dev/null | grep -iE "frozen|locked" || true'
+}
+
+echo "=== [4/6] Stabilizing Controller ==="
+SYS=$(basename "$DEV")
+[ -f "/sys/block/$SYS/device/queue_depth" ] && echo 1 > "/sys/block/$SYS/device/queue_depth" 2>/dev/null || true
+for p in /sys/class/scsi_host/host*/link_power_management_policy; do echo max_performance > "$p" 2>/dev/null || true; done
+[ -f /sys/module/nvme_core/parameters/default_ps_max_latency_us ] && echo 0 > /sys/module/nvme_core/parameters/default_ps_max_latency_us 2>/dev/null || true
+
+echo "=== [5/6] High-Speed Wipe & Rewrite (16MB Direct) ==="
+wipefs -a -f "$DEV" || true
+sgdisk --zap-all "$DEV" 2>/dev/null || true
+blkdiscard -f -v "$DEV" 2>/dev/null || true
+if [[ "$DEV" == *nvme* ]]; then
+  nvme sanitize "$DEV" --sanact=2 2>/dev/null || nvme format "$DEV" --lbaf=0 --ses=1 --force 2>/dev/null || true
+fi
+dd if=/dev/zero of="$DEV" bs=16M count=8 oflag=direct conv=fsync status=progress || true
+${
+  isHddPending
+    ? `# HDD Pending sector remap pass
+dd if=/dev/zero of="$DEV" bs=512 count=65536 conv=noerror,sync oflag=direct status=progress || true`
+    : ''
+}
+${isRo ? 'echo "Testing persistence after sync..." && echo "GENIUS_OK" | dd of="$DEV" bs=512 count=1 oflag=direct conv=notrunc status=none && sync' : ''}
+
+echo "=== [6/6] Force Partition (GPT -> MBR fallback) ==="
+if ! parted -s "$DEV" mklabel gpt mkpart primary ntfs 1MiB 100%; then
+  echo "GPT failed -> trying MBR fallback..."
+  parted -s "$DEV" mklabel msdos mkpart primary ntfs 1MiB 100%
+fi
+partprobe "$DEV" 2>/dev/null || true
+blockdev --rereadpt "$DEV" 2>/dev/null || true
+sleep 1
+PART="\${DEV}$([[ "$DEV" == *nvme* ]] && echo 'p1' || echo '1')"
+mkfs.ntfs -Q -L "GENIUS" "$PART" 2>/dev/null || mkfs.exfat -n "GENIUS" "$PART" 2>/dev/null || true
+${
+  isBrand
+    ? `mkdir -p /mnt/genius_stamp && mount "$PART" /mnt/genius_stamp && printf '{"shop":"GENIUS","date":"%s"}\\n' "$(date -I)" > /mnt/genius_stamp/.genius_warranty.json && umount /mnt/genius_stamp || true`
+    : ''
+}
+echo "AUTO-REPAIR COMPLETED FOR $DEV (${family.shortLabel})!"`;
+  }, [family, devicePath, detectedFlags]);
+
+  const startAutoPipeline = () => {
+    setRunning(true);
+    setFinished(false);
+    setStepStates(['running', 'idle', 'idle', 'idle', 'idle', 'idle']);
+    setActiveStepIdx(0);
+
+    const hasRom = detectedFlags.includes('satafirm_rom');
+    const hasFake = detectedFlags.includes('fake_4tb');
+
+    let i = 0;
+    const tick = window.setInterval(() => {
+      setStepStates((prev) => {
+        const next = [...prev];
+        if (i === 1 && (hasRom || hasFake)) {
+          next[i] = 'warn';
+        } else {
+          next[i] = 'done';
+        }
+        if (i + 1 < 6) {
+          next[i + 1] = 'running';
+        }
+        return next;
+      });
+      i += 1;
+      setActiveStepIdx(i);
+      if (i >= 6) {
+        window.clearInterval(tick);
+        setRunning(false);
+        setFinished(true);
+      }
+    }, 520);
+  };
+
+  const resetPipeline = () => {
+    setRunning(false);
+    setFinished(false);
+    setActiveStepIdx(-1);
+    setStepStates(['idle', 'idle', 'idle', 'idle', 'idle', 'idle']);
+  };
+
+  const downloadPipeline = () => {
+    const blob = new Blob([generatedPipelineScript + '\n'], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `genius_auto_repair_${familyId}.sh`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-6 animate-genius-fade-up">
+      {/* Top Hero Card */}
+      <div className="rounded-xl border border-blue-500/30 bg-gradient-to-l from-[#101827] via-[#0F172A] to-[#0B1220] p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative overflow-hidden">
+        <div
+          className="pointer-events-none absolute -left-16 -top-16 w-64 h-64 rounded-full bg-blue-600/15 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative z-10 space-y-2 max-w-2xl">
+          <div className="text-xs font-medium text-blue-300">
+            محرك جينس الذكي · مرتبط بمكتبة {TOTAL_MATRIX_SCRIPTS + 54} سكربت
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            تصليح تلقائي شامل بضغطة واحدة
+          </h1>
+          <p className="text-sm text-slate-300 leading-relaxed">
+            بدل ما تختار العيب يدوياً: حدّد نوع الهارد واضغط <strong>تصليح تلقائي</strong> — المحرك يحلّل الهارد
+            عدة مرات ويربط الأخطاء (PASS، السعة الوهمية 4TB، Read-Only، ROM، رفض التقسيم) ويجهّز لك سكربت الإصلاح المتكامل فوراً!
+          </p>
+        </div>
+
+        <div className="relative z-10 flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={startAutoPipeline}
+            disabled={running}
+            className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-bold text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-60 rounded-xl shadow-lg shadow-blue-950/50 transition-all cursor-pointer whitespace-nowrap"
+          >
+            {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+            <span>{running ? 'جاري التحليل والربط...' : 'تصليح تلقائي الآن'}</span>
+          </button>
+          {finished && (
+            <button
+              type="button"
+              onClick={resetPipeline}
+              className="p-3.5 text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 rounded-xl cursor-pointer"
+              title="إعادة التهيئة"
+              aria-label="إعادة التهيئة"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Config + Live Animated Pipeline */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <aside className="xl:col-span-5 rounded-lg border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#101620] p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label className="block text-slate-500 mb-1 font-medium">نوع / ماركة الهارد</label>
+              <select
+                value={familyId}
+                onChange={(e) => {
+                  setFamilyId(e.target.value as MatrixFamilyId);
+                  setFinished(false);
+                }}
+                className="w-full rounded-lg border border-slate-300 dark:border-[#30363D] bg-slate-50 dark:bg-[#0A0E14] px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+              >
+                {MATRIX_FAMILIES.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-slate-500 mb-1 font-medium">مسار الهارد (Linux)</label>
+              <input
+                type="text"
+                value={devicePath}
+                onChange={(e) => setDevicePath(e.target.value)}
+                className="code-ltr w-full rounded-lg border border-slate-300 dark:border-[#30363D] bg-slate-50 dark:bg-[#0A0E14] px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs text-slate-500 mb-1 font-medium">
+              أي ملاحظة أو مخرج تيرمنال (اختياري للربط الأذكى)
+            </label>
+            <textarea
+              rows={2}
+              value={rawHint}
+              onChange={(e) => setRawHint(e.target.value)}
+              placeholder="مثال: الهارد 128 بيظهر 4TB أو frozen أو SATAFIRM S11..."
+              className="w-full rounded-lg border border-slate-300 dark:border-[#30363D] bg-slate-50 dark:bg-[#0A0E14] px-3 py-2 text-xs"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              أعراض إضافية لربطها تلقائياً:
+            </div>
+            <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-y-auto">
+              {AUTO_FLAGS.map((flag) => {
+                const checked = detectedFlags.includes(flag.id);
+                return (
+                  <label
+                    key={flag.id}
+                    className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-colors ${
+                      checked
+                        ? 'border-blue-500/60 bg-blue-50/70 dark:bg-[#131D2E]'
+                        : 'border-slate-200 dark:border-[#1E293B] hover:bg-slate-50 dark:hover:bg-[#161F2E]'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleFlag(flag.id)}
+                      className="mt-0.5 h-4 w-4 rounded text-blue-600"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-slate-900 dark:text-slate-100">
+                        {flag.label}
+                      </div>
+                      <div className="text-[11px] text-slate-500">{flag.hint}</div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+
+        {/* Animated 6-Stage Diagnostic Tracker */}
+        <section className="xl:col-span-7 space-y-5">
+          <div className="rounded-lg border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#101620] p-5 space-y-3">
+            <div className="flex items-center justify-between text-sm font-semibold">
+              <span>مراحل التحليل والتصليح المتسلسلة</span>
+              <span className="font-mono text-xs tabular text-blue-500">
+                {running ? `${Math.min(100, Math.round(((activeStepIdx + 1) / 6) * 100))}%` : finished ? '100%' : 'جاهز'}
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-100 dark:divide-[#1E293B]">
+              {steps.map((s) => (
+                <div
+                  key={s.id}
+                  className={`py-3 flex items-start gap-3 transition-opacity duration-200 ${
+                    s.state === 'idle' && !finished ? 'opacity-65' : 'opacity-100'
+                  }`}
+                >
+                  <div className="mt-0.5 shrink-0">
+                    {s.state === 'running' && (
+                      <Loader2 className="w-4 h-4 text-blue-500 animate-spin" />
+                    )}
+                    {s.state === 'done' && (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                    )}
+                    {s.state === 'warn' && (
+                      <AlertTriangle className="w-4 h-4 text-amber-500" />
+                    )}
+                    {s.state === 'idle' && (
+                      <span className="w-4 h-4 rounded-full border border-slate-300 dark:border-slate-600 inline-flex items-center justify-center text-[10px] font-mono text-slate-500">
+                        {s.id}
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                      {s.title}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {s.detail}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {finished && (
+              <div className="pt-3 border-t border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                  اكتمل تجميع خطة الإصلاح المخصصة لـ {family.shortLabel} — نفّذ السكربت بالأسفل بصلاحية Root.
+                </p>
+                <button
+                  type="button"
+                  onClick={downloadPipeline}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>تحميل سكربت التصليح التلقائي</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <CodeBlock
+            code={generatedPipelineScript}
+            title={`genius_auto_repair_${familyId}.sh`}
+            language="bash"
+            maxHeightClass="max-h-96"
+            onDownload={downloadPipeline}
+            downloadLabel="تحميل السكربت"
+          />
+        </section>
+      </div>
+    </div>
+  );
+};

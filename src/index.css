@@ -1,0 +1,189 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    font-family: inherit;
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.55);
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background: rgba(110, 118, 129, 0.4);
+  }
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background: rgba(139, 148, 158, 0.6);
+  }
+}
+
+@keyframes genius-float {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.02);
+  }
+}
+
+@keyframes genius-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes genius-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+}
+
+@keyframes genius-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+@keyframes genius-glow-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35), 0 0 18px rgba(220, 38, 38, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(220, 38, 38, 0), 0 0 32px rgba(239, 68, 68, 0.38);
+  }
+}
+
+@keyframes genius-emerald-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35), 0 0 20px rgba(16, 185, 129, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(16, 185, 129, 0), 0 0 34px rgba(16, 185, 129, 0.42);
+  }
+}
+
+@keyframes genius-bar-grow {
+  from {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes genius-scanline {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(320%);
+  }
+}
+
+@keyframes genius-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-genius-float,
+  .animate-genius-spin-slow,
+  .animate-genius-fade-up,
+  .animate-genius-shimmer,
+  .animate-genius-glow,
+  .animate-genius-emerald,
+  .animate-genius-bar-grow,
+  .animate-genius-scanline,
+  .animate-genius-pop {
+    animation: none !important;
+  }
+}
+
+@layer utilities {
+  .code-ltr {
+    direction: ltr;
+    text-align: left;
+    unicode-bidi: isolate;
+    font-family: var(--font-mono);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .animate-genius-float {
+    animation: genius-float 3.2s ease-in-out infinite;
+  }
+  .animate-genius-spin-slow {
+    animation: genius-spin-slow 12s linear infinite;
+  }
+  .animate-genius-fade-up {
+    animation: genius-fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-genius-shimmer {
+    animation: genius-shimmer 2.2s linear infinite;
+  }
+  .animate-genius-glow {
+    animation: genius-glow-pulse 2.4s ease-in-out infinite;
+  }
+  .animate-genius-emerald {
+    animation: genius-emerald-pulse 2.2s ease-in-out infinite;
+  }
+  .animate-genius-bar-grow {
+    transform-origin: right center;
+    animation: genius-bar-grow 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-genius-scanline {
+    animation: genius-scanline 3.2s linear infinite;
+  }
+  .animate-genius-pop {
+    animation: genius-pop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}

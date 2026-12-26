@@ -1,0 +1,6 @@
+{
+  "name": "جينس — مختبر تصليح SSD",
+  "description": "منصة محلية لتحليل أعطال هاردات SSD، قاعدة معرفة متعددة الطرق للإصلاح، مولد محركات Windows C/IOCTL وسكربتات لينكس، وإدارة جرد الورشة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
