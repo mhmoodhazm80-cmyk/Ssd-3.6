@@ -31,12 +31,17 @@ export function buildWindowsGuiC(greetingWideEsc: string, countdownWideEsc: stri
  * USB Flash Lab, 13,054 Scripts Explorer, Interactive Learn Tree & Drive Intelligence DB.
  */
 #define _WIN32_WINNT 0x0601
+#ifndef UNICODE
 #define UNICODE
+#endif
+#ifndef _UNICODE
 #define _UNICODE
+#endif
 #define COBJMACROS
 
 #include <windows.h>
 #include <winioctl.h>
+#include <ntddscsi.h>
 #include <commctrl.h>
 #include <commdlg.h>
 #include <shellapi.h>
@@ -1022,8 +1027,8 @@ static void win_dump_on_or_safe(GeniusDriveInfo *d, int is_rom, int safe_mode) {
                  (unsigned long)total_written, (unsigned long)nonzero_bytes, desc_ok, id_ok, dir);
     } else if (total_written > 0) {
         snprintf(res_msg, sizeof(res_msg),
-                 g_lang ? "[SAFE MODE NEEDED] Header dump is ALL ZEROS (0x00) — controller returned blank data in ON Mode! Enter Safe/ROM Mode (short PCB pins) on direct SATA/M.2 and use vendor MPTool for locked internal SPI ROM."
-                        : "[مطلوب Safe Mode!] الملف طلع كله أصفار (0x00) — الكنترولر قافل القراءة في ON Mode! ادخل قفلة البوردة (Safe/ROM) على توصيل SATA/M.2 مباشر. (ملاحظة: الـ SPI ROM الداخلي المقفول يتطلب Safe Mode وأداة المصنع.)",
+                 g_lang ? "[SAFE MODE NEEDED] Header dump (%lu bytes) is ALL ZEROS (0x00) — controller returned blank data in ON Mode! Enter Safe/ROM Mode (short PCB pins) on direct SATA/M.2 and use vendor MPTool for locked internal SPI ROM."
+                        : "[مطلوب Safe Mode!] الملف (%lu بايت) طلع كله أصفار (0x00) — الكنترولر قافل القراءة في ON Mode! ادخل قفلة البوردة (Safe/ROM) على توصيل SATA/M.2 مباشر. (ملاحظة: الـ SPI ROM الداخلي المقفول يتطلب Safe Mode وأداة المصنع.)",
                  (unsigned long)total_written);
     } else {
         snprintf(res_msg, sizeof(res_msg),

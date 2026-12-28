@@ -379,13 +379,13 @@ static void classify_drive(GeniusDriveInfo *d) {
 int genius_run_shell_cmd(const char *cmd, GeniusLogCallback log_cb, void *ud) {
     if (!cmd || !cmd[0]) return -1;
 #ifdef _WIN32
-    char header[512];
-    snprintf(header, sizeof(header), "> %s", cmd);
+    char header[1024];
+    snprintf(header, sizeof(header), "> %.1018s", cmd);
     emit_log(log_cb, ud, header);
     return system(cmd);
 #else
-    char header[512];
-    snprintf(header, sizeof(header), "> %s", cmd);
+    char header[1024];
+    snprintf(header, sizeof(header), "> %.1018s", cmd);
     emit_log(log_cb, ud, header);
     FILE *p = popen(cmd, "r");
     if (!p) { emit_log(log_cb, ud, "[ERROR] popen failed"); return -1; }
@@ -863,7 +863,7 @@ int genius_fix_eio_and_probe(const GeniusDriveInfo *drive, GeniusLogCallback log
     emit_prog(prog_cb, userdata, 100, rc == 0 ? "EIO/Probe OK!" : (rc == 1 ? "Head bad, mid OK -> use offset/clone!" : "Hardware/Adapter EIO detected!"));
     return rc;
 #else
-    char cmd[1536];
+    char cmd[2560];
     emit_prog(prog_cb, userdata, 8, "Step 1/8: Diagnosing kernel (dmesg), SMART errors & ATA security lock...");
     snprintf(cmd, sizeof(cmd),
              "dmesg | grep -iE \\"$(basename %s)|I/O error|COMRESET|UAS|medium error|Security|frozen|BLKRRPART|fsync|reset\\" | tail -n 25 || true; "
@@ -1331,7 +1331,7 @@ static void on_pass_master(GtkWidget *w, gpointer d) {
 
     char cmd[1536];
     snprintf(cmd, sizeof(cmd),
-        "D=%s; echo '[ATA-ERASE] Attempting authorized factory erase on '\"$D\"'...'; "
+        "D=%s; echo '[ATA-ERASE] Attempting authorized factory erase on '\\"$D\\"'...'; "
         "hdparm --user-master u --security-erase '%s' \\"$D\\" 2>&1 || hdparm --user-master m --security-erase '%s' \\"$D\\" 2>&1 || "
         "echo '[NOTE] Rejected. Unknown passwords cannot be cracked; verify drive is NOT frozen, connected directly to SATA, or use physical TCG Opal PSID Revert.'",
         dr->path, safe_pwd, safe_pwd);
@@ -1660,7 +1660,7 @@ static void on_part_cut_gb(GtkWidget *w, gpointer d) {
 
     char cmd[2048];
     snprintf(cmd, sizeof(cmd),
-        "D=%s; echo '[CUT-GB] Creating exact %dGB partition (%dGB -> %dGB) on '\"$D\"'...'; "
+        "D=%s; echo '[CUT-GB] Creating exact %dGB partition (%dGB -> %dGB) on '\\"$D\\"'...'; "
         "systemctl stop udisks2 2>/dev/null || true; umount \\"$D\\"* 2>/dev/null || true; "
         "wipefs -a -f \\"$D\\" 2>&1 || true; sgdisk --zap-all \\"$D\\" 2>&1 || true; "
         "START=%dMiB; [ %d -eq 0 ] && START=1MiB; END=%dMiB; "
@@ -2324,9 +2324,6 @@ static GtkWidget *make_card_header_bi(const char *t_ar, const char *t_en, const 
     gtk_box_pack_start(GTK_BOX(bx), t, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(bx), s, FALSE, FALSE, 0);
     return bx;
-}
-static GtkWidget *make_card_header(const char *title, const char *sub) {
-    return make_card_header_bi(title, title, sub, sub);
 }
 
 /* ===== STANDALONE FORENSIC DATA RECOVERY STUDIO WINDOW (--recovery) ===== */

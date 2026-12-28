@@ -114,13 +114,13 @@ static void classify_drive(GeniusDriveInfo *d) {
 int genius_run_shell_cmd(const char *cmd, GeniusLogCallback log_cb, void *ud) {
     if (!cmd || !cmd[0]) return -1;
 #ifdef _WIN32
-    char header[512];
-    snprintf(header, sizeof(header), "> %s", cmd);
+    char header[1024];
+    snprintf(header, sizeof(header), "> %.1018s", cmd);
     emit_log(log_cb, ud, header);
     return system(cmd);
 #else
-    char header[512];
-    snprintf(header, sizeof(header), "> %s", cmd);
+    char header[1024];
+    snprintf(header, sizeof(header), "> %.1018s", cmd);
     emit_log(log_cb, ud, header);
     FILE *p = popen(cmd, "r");
     if (!p) { emit_log(log_cb, ud, "[ERROR] popen failed"); return -1; }
@@ -598,7 +598,7 @@ int genius_fix_eio_and_probe(const GeniusDriveInfo *drive, GeniusLogCallback log
     emit_prog(prog_cb, userdata, 100, rc == 0 ? "EIO/Probe OK!" : (rc == 1 ? "Head bad, mid OK -> use offset/clone!" : "Hardware/Adapter EIO detected!"));
     return rc;
 #else
-    char cmd[1536];
+    char cmd[2560];
     emit_prog(prog_cb, userdata, 8, "Step 1/8: Diagnosing kernel (dmesg), SMART errors & ATA security lock...");
     snprintf(cmd, sizeof(cmd),
              "dmesg | grep -iE \"$(basename %s)|I/O error|COMRESET|UAS|medium error|Security|frozen|BLKRRPART|fsync|reset\" | tail -n 25 || true; "
