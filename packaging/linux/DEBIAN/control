@@ -1,8 +1,8 @@
 Package: genius-ssd-lab
-Version: 3.7.0
+Version: 3.8.0
 Section: utils
 Priority: optional
 Architecture: amd64
 Depends: libgtk-3-0, smartmontools, hdparm, nvme-cli, gdisk, parted, ntfs-3g, sg3-utils, python3
 Maintainer: Genius Lab (Eng. Ahmed Sherif) <genius-lab@local>
-Description: EGENIUS NEMESIS v3.7 — Fullscreen 12-Tab Bilingual AR/EN, USB Flash Lab, Learn Tree, ON/Safe ROM & .bin, Full Rewrite, Format & Remove 4GB, Smart FW Repair, Battery Lab & 13054 scripts.
+Description: EGENIUS NEMESIS v3.8 — Fullscreen 12-Tab Bilingual AR/EN, USB Flash Lab, Learn Tree, ON/Safe ROM & .bin, Full Rewrite, Format & Remove 4GB, Smart FW Repair, Battery Lab & 13054 scripts.

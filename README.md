@@ -1,8 +1,8 @@
-# جينس SSD, USB Flash & Battery Lab v3.7 — 13054 سكربت + شاشة كاملة + خريطة تعلم + عربي/إنجليزي
+# جينس SSD, USB Flash & Battery Lab v3.8 — 13054 سكربت + شاشة كاملة + خريطة تعلم + عربي/إنجليزي
 
 جينس يرحب بك
 
-إصدار **v3.7.0** بلغة **C** بتطابق كامل **100%** بين **Windows (.exe)** و **Kali/Ubuntu/HorusOS (.deb)** (12 تبويباً + شاشة كاملة + لغة عربية/إنجليزية كاملة + شعار جينس المدمج):
+إصدار **v3.8.0** بلغة **C** بتطابق كامل **100%** بين **Windows (.exe)** و **Kali/Ubuntu/HorusOS (.deb)** (12 تبويباً + شاشة كاملة + لغة عربية/إنجليزية كاملة + شعار جينس المدمج):
 - **13054 سكربت حقيقي** (**80 عائلة × 100 + 50 عائلة إضافية × 100 + 54 أساسي**): تغطي إعادة الكتابة الكاملة، سحب `.bin` و **Full ROM** بوضع ON ثم Safe، إصلاح الفلاشات USB، التقسيم العنيد، وفحص وإعادة ضبط أمان ATA الشرعية.
 - **سحب `.bin` و Full ROM (ON Mode → Safe Mode)**: يحاول الوضع العادي أولاً، ولو مقفول أو فاضي يوجّهك لقفلة البوردة (Safe/ROM Mode)، مع **زرع Full ROM** والتحقق بـ `SHA-256`.
 - **إعادة كتابة كاملة للهارد (0x00)** + **فورمات كامل مع اقتطاع 4 جيجا** (من النهاية أو البداية) لإحياء الهاردات والفلاشات العنيدة.
@@ -19,7 +19,7 @@ sudo apt update && sudo apt install -y build-essential gcc libgtk-3-dev pkg-conf
 chmod +x build_deb.sh scripts/*.sh
 find scripts/matrix scripts/extra5000 -name "*.sh" -exec chmod +x {} + 2>/dev/null || true
 ./build_deb.sh && make win
-sudo apt install --reinstall -y ./genius-ssd-lab_3.7.0_amd64.deb
+sudo apt install --reinstall -y ./genius-ssd-lab_3.8.0_amd64.deb
 sudo genius-ssd-lab
 # أو افتح استوديو استرجاع البيانات المستقل مباشرة:
 sudo genius-ssd-lab --recovery

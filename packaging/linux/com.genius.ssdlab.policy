@@ -4,7 +4,7 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
   <action id="com.genius.ssdlab.pkexec.run">
-    <description>Run EGENIUS NEMESIS v3.7 with root disk access</description>
+    <description>Run EGENIUS NEMESIS v3.8 with root disk access</description>
     <message>Authentication is required to grant highest privileges for disk repair and recovery.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>

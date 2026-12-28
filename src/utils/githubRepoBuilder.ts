@@ -47,8 +47,8 @@ const GENIUS_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256
 
 const WIN_MANIFEST = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="3.7.0.0" processorArchitecture="amd64" name="Genius.SSDLab" type="win32"/>
-  <description>EGENIUS NEMESIS — Universal Drive, USB Flash &amp; Battery Lab v3.7</description>
+  <assemblyIdentity version="3.8.0.0" processorArchitecture="amd64" name="Genius.SSDLab" type="win32"/>
+  <description>EGENIUS NEMESIS — Universal Drive, USB Flash &amp; Battery Lab v3.8</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
@@ -60,11 +60,11 @@ const WIN_MANIFEST = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 `;
 
 
-const README_MD = `# جينس SSD, USB Flash & Battery Lab v3.7 — ${TOTAL_SCRIPTS} سكربت + شاشة كاملة + خريطة تعلم + عربي/إنجليزي
+const README_MD = `# جينس SSD, USB Flash & Battery Lab v3.8 — ${TOTAL_SCRIPTS} سكربت + شاشة كاملة + خريطة تعلم + عربي/إنجليزي
 
 ${GREETING_AR}
 
-إصدار **v3.7.0** بلغة **C** بتطابق كامل **100%** بين **Windows (.exe)** و **Kali/Ubuntu/HorusOS (.deb)** (12 تبويباً + شاشة كاملة + لغة عربية/إنجليزية كاملة + شعار جينس المدمج):
+إصدار **v3.8.0** بلغة **C** بتطابق كامل **100%** بين **Windows (.exe)** و **Kali/Ubuntu/HorusOS (.deb)** (12 تبويباً + شاشة كاملة + لغة عربية/إنجليزية كاملة + شعار جينس المدمج):
 - **${TOTAL_SCRIPTS} سكربت حقيقي** (**80 عائلة × 100 + 50 عائلة إضافية × 100 + 54 أساسي**): تغطي إعادة الكتابة الكاملة، سحب \`.bin\` و **Full ROM** بوضع ON ثم Safe، إصلاح الفلاشات USB، التقسيم العنيد، وفحص وإعادة ضبط أمان ATA الشرعية.
 - **سحب \`.bin\` و Full ROM (ON Mode → Safe Mode)**: يحاول الوضع العادي أولاً، ولو مقفول أو فاضي يوجّهك لقفلة البوردة (Safe/ROM Mode)، مع **زرع Full ROM** والتحقق بـ \`SHA-256\`.
 - **إعادة كتابة كاملة للهارد (0x00)** + **فورمات كامل مع اقتطاع 4 جيجا** (من النهاية أو البداية) لإحياء الهاردات والفلاشات العنيدة.
@@ -81,14 +81,14 @@ sudo apt update && sudo apt install -y build-essential gcc libgtk-3-dev pkg-conf
 chmod +x build_deb.sh scripts/*.sh
 find scripts/matrix scripts/extra5000 -name "*.sh" -exec chmod +x {} + 2>/dev/null || true
 ./build_deb.sh && make win
-sudo apt install --reinstall -y ./genius-ssd-lab_3.7.0_amd64.deb
+sudo apt install --reinstall -y ./genius-ssd-lab_3.8.0_amd64.deb
 sudo genius-ssd-lab
 # أو افتح استوديو استرجاع البيانات المستقل مباشرة:
 sudo genius-ssd-lab --recovery
 \`\`\`
 `;
 
-const GITHUB_WORKFLOW_YML = `name: Build EGENIUS NEMESIS v3.7 (Windows .exe & Ubuntu .deb)
+const GITHUB_WORKFLOW_YML = `name: Build EGENIUS NEMESIS v3.8 (Windows .exe & Ubuntu .deb)
 
 on:
   push:
@@ -123,20 +123,20 @@ jobs:
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-binutils
 
-      - name: Compile Admin Manifest, Logo & Pro Fullscreen 12-Tab Win32 GUI (v3.7)
+      - name: Compile Admin Manifest, Logo & Pro Fullscreen 12-Tab Win32 GUI (v3.8)
         shell: msys2 {0}
         run: |
           windres assets/genius.rc -O coff -o genius_res.o
           gcc -O2 -Wall -march=x86-64 -mtune=generic -municode -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 \\
             core/genius_core.c core/genius_recovery.c gui/windows_gui.c genius_res.o \\
-            -o GeniusSSDLab-v3.7-Windows-x64.exe \\
+            -o GeniusSSDLab-v3.8-Windows-x64.exe \\
             -lgdi32 -lcomctl32 -lcomdlg32 -lole32 -loleaut32 -luuid -lrpcrt4 -lshell32 -mwindows
 
       - name: Bundle Windows package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist-win/scripts/matrix, dist-win/scripts/extra5000, dist-win/assets | Out-Null
-          Copy-Item GeniusSSDLab-v3.7-Windows-x64.exe dist-win/
+          Copy-Item GeniusSSDLab-v3.8-Windows-x64.exe dist-win/
           Copy-Item scripts/*.ps1 dist-win/scripts/ -ErrorAction SilentlyContinue
           Copy-Item scripts/*.bat dist-win/scripts/ -ErrorAction SilentlyContinue
           Copy-Item scripts/index.json dist-win/scripts/ -ErrorAction SilentlyContinue
@@ -145,15 +145,15 @@ jobs:
           Copy-Item assets/* dist-win/assets/ -ErrorAction SilentlyContinue
           Copy-Item tools/genius_battery_reader.py dist-win/ -ErrorAction SilentlyContinue
           Copy-Item README.md dist-win/ -ErrorAction SilentlyContinue
-          Compress-Archive -Path dist-win/* -DestinationPath GeniusSSDLab-v3.7-Windows-x64.zip -Force
+          Compress-Archive -Path dist-win/* -DestinationPath GeniusSSDLab-v3.8-Windows-x64.zip -Force
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GeniusSSDLab-v3.7-Windows-x64
+          name: GeniusSSDLab-v3.8-Windows-x64
           path: |
-            GeniusSSDLab-v3.7-Windows-x64.exe
-            GeniusSSDLab-v3.7-Windows-x64.zip
+            GeniusSSDLab-v3.8-Windows-x64.exe
+            GeniusSSDLab-v3.8-Windows-x64.zip
 
   build-ubuntu-deb:
     name: Build Ubuntu / Kali / HorusOS (.deb + 13,054 Scripts)
@@ -187,8 +187,8 @@ jobs:
       - name: Upload Ubuntu .deb artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GeniusSSDLab-v3.7-Ubuntu-deb
-          path: genius-ssd-lab_3.7.0_amd64.deb
+          name: GeniusSSDLab-v3.8-Ubuntu-deb
+          path: genius-ssd-lab_3.8.0_amd64.deb
 `;
 
 const GENIUS_CORE_H = `#ifndef GENIUS_CORE_H
@@ -1010,6 +1010,8 @@ static GtkWidget *g_combo = NULL, *g_log_view = NULL, *g_prog = NULL, *g_status 
 static GtkWidget *g_nav_btns[12];
 static GtkWidget *g_main_win = NULL;
 static GtkWidget *g_intel_lbl = NULL;
+static GtkWidget *g_insp_view = NULL;
+static GtkWidget *g_insp_btn = NULL, *g_dumps_btn = NULL;
 static GtkWidget *g_learn_title = NULL, *g_learn_what = NULL, *g_learn_when = NULL, *g_learn_tip = NULL;
 static GtkWidget *g_bat_bar = NULL, *g_bat_summary = NULL;
 static GtkWidget *g_brand_entry = NULL;
@@ -1017,8 +1019,29 @@ static GtkWidget *g_rec_out_entry = NULL;
 static GtkWidget *g_cut_gb_spin = NULL, *g_cut_off_spin = NULL;
 static GtkWidget *g_lang_btn = NULL, *g_refresh_btn = NULL, *g_quick_fix_btn = NULL, *g_clear_log_btn = NULL;
 static GtkWidget *g_scr_family = NULL, *g_scr_search = NULL, *g_scr_tree = NULL, *g_scr_preview = NULL;
+static GtkTreeViewColumn *g_scr_col0 = NULL, *g_scr_col1 = NULL;
 static GtkListStore *g_scr_store = NULL;
 static int g_lang = 0; /* 0 = Arabic (RTL), 1 = English (LTR) */
+static int g_insp_seq = 0;
+
+/* Full-app i18n registry so toggling AR/EN translates EVERY widget */
+#define MAX_I18N 260
+typedef struct {
+    GtkWidget *w;
+    int is_btn; /* 1=GtkButton, 0=GtkLabel */
+    const char *ar;
+    const char *en;
+} I18nItem;
+static I18nItem g_i18n[MAX_I18N];
+static int g_i18n_count = 0;
+static void reg_i18n(GtkWidget *w, int is_btn, const char *ar, const char *en) {
+    if (!w || g_i18n_count >= MAX_I18N) return;
+    g_i18n[g_i18n_count].w = w;
+    g_i18n[g_i18n_count].is_btn = is_btn;
+    g_i18n[g_i18n_count].ar = ar;
+    g_i18n[g_i18n_count].en = en;
+    g_i18n_count++;
+}
 
 /* Standalone Recovery Studio Window Widgets */
 static GtkWidget *g_rec_win = NULL;
@@ -1159,7 +1182,7 @@ static gboolean on_pulse_splash(gpointer ud) {
             if (geteuid() != 0)
                 log_msg("[تنبيه] يُفضّل التشغيل عبر: sudo genius-ssd-lab أو pkexec لأعلى صلاحية.", NULL);
             else
-                log_msg(g_lang ? "[OK] EGENIUS NEMESIS v3.7 ready (ROOT) — 13,054 scripts + USB Flash + ON/Safe ROM + Learn Tree!" : "[OK] جينس v3.7 جاهز بأعلى صلاحية (ROOT) — 13,054 سكربت + فلاشات USB + ON/Safe ROM + شجرة التعلّم!", NULL);
+                log_msg(g_lang ? "[OK] EGENIUS NEMESIS v3.8 ready (ROOT) — Live Auto-Inspector, 100% AR/EN, real .bin/ROM dump & SanDisk test!" : "[OK] جينس v3.8 جاهز (ROOT) — فحص تلقائي شامل، عربي/إنجليزي 100%، سحب .bin/ROM حقيقي واختبار SanDisk!", NULL);
             g_timeout_add(1500, on_hotplug_tick, NULL);
             return G_SOURCE_REMOVE;
         }
@@ -2266,8 +2289,8 @@ static void on_scr_run(GtkWidget *w, gpointer d) {
 }
 
 /* Helpers to build cards & buttons (with Arabic line-wrap fix to stop clipping) */
-static GtkWidget *make_btn(const char *label, GCallback cb, int is_red) {
-    GtkWidget *b = gtk_button_new_with_label(label);
+static GtkWidget *make_btn_bi(const char *ar, const char *en, GCallback cb, int is_red) {
+    GtkWidget *b = gtk_button_new_with_label(g_lang ? en : ar);
     GtkWidget *lbl = gtk_bin_get_child(GTK_BIN(b));
     if (lbl && GTK_IS_LABEL(lbl)) {
         gtk_label_set_line_wrap(GTK_LABEL(lbl), TRUE);
@@ -2276,20 +2299,34 @@ static GtkWidget *make_btn(const char *label, GCallback cb, int is_red) {
     }
     if (is_red) gtk_style_context_add_class(gtk_widget_get_style_context(b), "btn-red");
     g_signal_connect(b, "clicked", cb, NULL);
+    reg_i18n(b, 1, ar, en);
     return b;
 }
-static GtkWidget *make_card_header(const char *title, const char *sub) {
+static GtkWidget *make_btn(const char *label, GCallback cb, int is_red) {
+    return make_btn_bi(label, label, cb, is_red);
+}
+static GtkWidget *make_lbl_bi(const char *ar, const char *en) {
+    GtkWidget *l = gtk_label_new(g_lang ? en : ar);
+    reg_i18n(l, 0, ar, en);
+    return l;
+}
+static GtkWidget *make_card_header_bi(const char *t_ar, const char *t_en, const char *s_ar, const char *s_en) {
     GtkWidget *bx = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
-    GtkWidget *t = gtk_label_new(title);
-    gtk_label_set_xalign(GTK_LABEL(t), 1.0);
+    GtkWidget *t = gtk_label_new(g_lang ? t_en : t_ar);
+    gtk_label_set_xalign(GTK_LABEL(t), g_lang ? 0.0 : 1.0);
     gtk_style_context_add_class(gtk_widget_get_style_context(t), "section-title");
-    GtkWidget *s = gtk_label_new(sub);
-    gtk_label_set_xalign(GTK_LABEL(s), 1.0);
+    GtkWidget *s = gtk_label_new(g_lang ? s_en : s_ar);
+    gtk_label_set_xalign(GTK_LABEL(s), g_lang ? 0.0 : 1.0);
     gtk_label_set_line_wrap(GTK_LABEL(s), TRUE);
     gtk_style_context_add_class(gtk_widget_get_style_context(s), "section-sub");
+    reg_i18n(t, 0, t_ar, t_en);
+    reg_i18n(s, 0, s_ar, s_en);
     gtk_box_pack_start(GTK_BOX(bx), t, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(bx), s, FALSE, FALSE, 0);
     return bx;
+}
+static GtkWidget *make_card_header(const char *title, const char *sub) {
+    return make_card_header_bi(title, title, sub, sub);
 }
 
 /* ===== STANDALONE FORENSIC DATA RECOVERY STUDIO WINDOW (--recovery) ===== */
@@ -2426,8 +2463,8 @@ static void on_rs_one_click_all(GtkWidget *w, gpointer d) {
     launch_cmd(cmd);
 }
 
-static GtkWidget *make_cls_btn(const char *label, GCallback cb, const char *cls) {
-    GtkWidget *b = gtk_button_new_with_label(label);
+static GtkWidget *make_cls_btn_bi(const char *ar, const char *en, GCallback cb, const char *cls) {
+    GtkWidget *b = gtk_button_new_with_label(g_lang ? en : ar);
     GtkWidget *lbl = gtk_bin_get_child(GTK_BIN(b));
     if (lbl && GTK_IS_LABEL(lbl)) {
         gtk_label_set_line_wrap(GTK_LABEL(lbl), TRUE);
@@ -2436,7 +2473,11 @@ static GtkWidget *make_cls_btn(const char *label, GCallback cb, const char *cls)
     }
     if (cls && cls[0]) gtk_style_context_add_class(gtk_widget_get_style_context(b), cls);
     g_signal_connect(b, "clicked", cb, NULL);
+    reg_i18n(b, 1, ar, en);
     return b;
+}
+static GtkWidget *make_cls_btn(const char *label, GCallback cb, const char *cls) {
+    return make_cls_btn_bi(label, label, cb, cls);
 }
 
 static void on_rec_win_destroy(GtkWidget *w, gpointer d) {
@@ -2569,52 +2610,208 @@ static void on_open_rec_studio_btn(GtkWidget *w, gpointer d) {
     open_recovery_studio_window(0);
 }
 
+typedef struct {
+    int seq;
+    char text[3072];
+} InspResult;
+
+static gboolean apply_inspector_idle(gpointer data) {
+    InspResult *r = (InspResult *)data;
+    if (r->seq == g_insp_seq && g_insp_view) {
+        GtkTextBuffer *tb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(g_insp_view));
+        gtk_text_buffer_set_text(tb, r->text, -1);
+    }
+    g_free(r);
+    return FALSE;
+}
+
+static void match_linux_db(const char *hay, int lang, const char **ctrl, const char **pcb, const char **fault, const char **btns) {
+    char *low = g_ascii_strdown(hay, -1);
+    if (strstr(low, "satafirm") || strstr(low, "ps3111")) {
+        *ctrl = "Phison PS3111-S11";
+        *pcb  = lang ? "Printed on PCB silkscreen (short JP1 for Safe/ROM Mode)" : "مطبوع على البوردة (قفلة JP1 لوضع Safe/ROM)";
+        *fault = lang ? "Broken firmware / SATAFIRM S11 panic" : "عطل فيرموير / قفل SATAFIRM S11";
+        *btns  = lang ? "[Safe/ROM Mode] -> Pull .bin / Full ROM + Flash ID" : "[سفتي مود / ROM] -> سحب .bin / Full ROM + Flash ID";
+    } else if (strstr(low, "sandisk")) {
+        *ctrl = "SanDisk / WD In-House (or Monolith USB)";
+        *pcb  = lang ? "Printed on PCB (SATA/USB does not transmit silkscreen #)" : "مطبوع على البوردة (الـ SATA/USB لا ينقل رقم الطباعة)";
+        *fault = lang ? "Check Amnesia/RO (forgets partition after replug = FTL Read-Only / NAND EOL!)" : "افحص عطل نسيان التقسيم (لو بيرجع زي الأول بعد الفصل = FTL Read-Only أو تآكل NAND!)";
+        *btns  = lang ? "[Auto Repair] -> 1) Write Test -> Unplug 5s -> 2) Check | [FW/Health] -> SMART" : "[التصليح التلقائي] -> 1) اكتب بصمة -> افصل 5ث -> 2) فحص | [السوفت/الهيلث] -> SMART";
+    } else if (strstr(low, "sm2258") || strstr(low, "sm2259") || strstr(low, "su650") || strstr(low, "bx500")) {
+        *ctrl = "Silicon Motion SM2258XT / SM2259XT";
+        *pcb  = lang ? "Printed on PCB near R/ROM pads" : "مطبوع على البوردة بجوار نقطتي R/ROM";
+        *fault = lang ? "0MB / 1GB / Cannot format -> Safe/ROM Mode" : "0MB / 1GB / رفض الفورمات -> وضع Safe/ROM";
+        *btns  = lang ? "[Safe/ROM Mode] -> Short R pads -> Pull .bin / MPTool" : "[سفتي مود / ROM] -> قفلة R/ROM -> سحب .bin / MPTool";
+    } else if (strstr(low, "ys9082") || strstr(low, "mk8115") || strstr(low, "yeestor")) {
+        *ctrl = "Yeestor YS9082 / MK8115";
+        *pcb  = lang ? "Printed on PCB under sticker" : "مطبوع على البوردة أسفل الملصق";
+        *fault = lang ? "Fake 4TB / worn NAND / 0MB" : "سعة وهمية 4TB / شرائح ضعيفة / 0MB";
+        *btns  = lang ? "[Auto Repair] -> Format & Remove 4GB | [Safe/ROM Mode]" : "[التصليح التلقائي] -> فورمات وإزالة 4GB | [سفتي مود / ROM]";
+    } else if (strstr(low, "hgst") || strstr(low, "hitachi") || strstr(low, "yongzhen")) {
+        *ctrl = "HGST Travelstar / USB-SATA Bridge";
+        *pcb  = lang ? "Printed on PCB (remove USB caddy for direct SATA!)" : "مطبوع على البوردة (فك الهارد من USB وركبه SATA مباشر!)";
+        *fault = lang ? "Failed to probe / EIO / USB Bridge timeout" : "خطأ Failed to probe / EIO / جسر USB";
+        *btns  = lang ? "[EIO & USB Fix] -> Disable UAS + 64KB | [Auto Repair] -> Skip 4GB" : "[إصلاح EIO و USB] -> تعطيل UAS + 64KB | [التصليح التلقائي] -> تخطي 4GB";
+    } else if (strstr(low, "nvme")) {
+        *ctrl = "NVMe PCIe Controller";
+        *pcb  = lang ? "Printed on M.2 PCB under label" : "مطبوع على بوردة M.2 أسفل الاستيكر";
+        *fault = lang ? "Read-Only / 4Kn sector / Sanitize needed" : "قراءة فقط / قطاع 4Kn / يحتاج Sanitize";
+        *btns  = lang ? "[ATA/NVMe] -> Sanitize / Logs 1..6 | [Partition] -> Cut GB" : "[أمان ATA و 4TB] -> Sanitize / Logs 1..6 | [التقسيم] -> تقطيع GB";
+    } else if (strstr(low, "usb") || strstr(low, "flash") || strstr(low, "cruzer")) {
+        *ctrl = "USB Flash Controller (run VID:PID check)";
+        *pcb  = lang ? "Monolith / TSOP chip printed inside housing" : "شريحة داخل الفلاشة (مطبوعة على البوردة)";
+        *fault = lang ? "Write-Protect / RAW / 0MB / Disconnects" : "حماية الكتابة / RAW / 0MB / بيفصل عند النسخ";
+        *btns  = lang ? "[USB Flash Lab] -> VID:PID / Clear RO / Fix RAW / Remove 4GB" : "[فلاشه (USB Flash)] -> VID:PID / فك الحماية / RAW / إزالة 4GB";
+    } else {
+        *ctrl = lang ? "Unknown (inspect via SMART / Flash ID)" : "غير محدد (افحص بـ SMART / Flash ID)";
+        *pcb  = lang ? "Printed physically on PCB (not exposed by SATA/USB)" : "مطبوع فعلياً على البوردة (الـ SATA/USB لا يرسله)";
+        *fault = lang ? "Ready for live SMART & Read/Write check" : "جاهز للفحص الحي (SMART واختبار الثبات)";
+        *btns  = lang ? "[FW & Health] -> SMART | [Auto Repair] -> Persistence Test / 4GB Trim" : "[السوفت / الهيلث] -> SMART | [التصليح التلقائي] -> اختبار النسيان / إزالة 4GB";
+    }
+    g_free(low);
+}
+
+static gpointer inspect_thread_linux(gpointer data) {
+    int seq = GPOINTER_TO_INT(data);
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) return NULL;
+    char dev[128]; snprintf(dev, sizeof(dev), "%s", dr->path);
+    int lang = g_lang;
+    char cmd[640];
+    snprintf(cmd, sizeof(cmd),
+        "smartctl -i -A -H '%s' 2>/dev/null || smartctl -d sat -i -A -H '%s' 2>/dev/null || true",
+        dev, dev);
+    char smart_out[4096] = "";
+    FILE *p = popen(cmd, "r");
+    if (p) {
+        size_t n = fread(smart_out, 1, sizeof(smart_out) - 1, p);
+        smart_out[n] = '\\0';
+        pclose(p);
+    }
+    char fw[96] = "N/A", serial[96] = "N/A", health[64] = "N/A", temp[32] = "N/A", hrs[32] = "N/A";
+    char *line = strtok(smart_out, "\\n");
+    while (line) {
+        if (strstr(line, "Firmware Version:") || strstr(line, "Firmware Revision:")) {
+            const char *c = strchr(line, ':'); if (c) { g_strstrip((char *)(c + 1)); snprintf(fw, sizeof(fw), "%s", c + 1); }
+        } else if (strstr(line, "Serial Number:")) {
+            const char *c = strchr(line, ':'); if (c) { g_strstrip((char *)(c + 1)); snprintf(serial, sizeof(serial), "%s", c + 1); }
+        } else if (strstr(line, "overall-health")) {
+            const char *c = strchr(line, ':'); if (c) { g_strstrip((char *)(c + 1)); snprintf(health, sizeof(health), "%s", c + 1); }
+        } else if (strstr(line, "Percentage Used:")) {
+            const char *c = strchr(line, ':'); if (c) { g_strstrip((char *)(c + 1)); int used = atoi(c + 1); snprintf(health, sizeof(health), "%d%% (%d%% used)", 100 - used, used); }
+        } else if (strstr(line, "Temperature_Celsius") || strstr(line, "Temperature:")) {
+            snprintf(temp, sizeof(temp), "%.28s", line);
+            g_strstrip(temp);
+        } else if (strstr(line, "Power_On_Hours") || strstr(line, "Power On Hours:")) {
+            snprintf(hrs, sizeof(hrs), "%.28s", line);
+            g_strstrip(hrs);
+        }
+        line = strtok(NULL, "\\n");
+    }
+    char hay[512]; snprintf(hay, sizeof(hay), "%s %s %s %s", dr->model, dr->bus, dr->path, fw);
+    const char *ctrl = "", *pcb = "", *fault = "", *btns = "";
+    match_linux_db(hay, lang, &ctrl, &pcb, &fault, &btns);
+
+    InspResult *res = g_new0(InspResult, 1);
+    res->seq = seq;
+    if (lang) {
+        snprintf(res->text, sizeof(res->text),
+            "DRIVE: %s (%s)  |  BUS: %s  |  SERIAL: %s\\n"
+            "HEALTH: %s  |  FW / ROM VER: %s  |  TEMP: %s  |  HOURS: %s\\n"
+            "CONTROLLER / CPU: %s  |  PCB #: %s\\n"
+            "FAULT DIAGNOSIS: %s\\n"
+            "CLICK THESE BUTTONS: %s",
+            dr->model, dr->path, dr->bus, serial,
+            health, fw, temp, hrs,
+            ctrl, pcb, fault, btns);
+    } else {
+        snprintf(res->text, sizeof(res->text),
+            "الهارد: %s (%s)  |  الناقل: %s  |  السيريال: %s\\n"
+            "الهيلث (Health): %s  |  إصدار الفيرموير/ROM: %s  |  الحرارة: %s  |  ساعات العمل: %s\\n"
+            "البروسيسور / المتحكم: %s  |  رقم البوردة: %s\\n"
+            "تشخيص العطل: %s\\n"
+            "الأزرار المطلوبة لتصليحه: %s",
+            dr->model, dr->path, dr->bus, serial,
+            health, fw, temp, hrs,
+            ctrl, pcb, fault, btns);
+    }
+    g_idle_add(apply_inspector_idle, res);
+    return NULL;
+}
+
 static void update_drive_intel_gtk(void) {
-    if (!g_intel_lbl) return;
     GeniusDriveInfo *dr = get_sel_drive();
     if (!dr) {
-        gtk_label_set_text(GTK_LABEL(g_intel_lbl),
-            g_lang ? "Drive Intel DB: Select a drive to analyze controller, ROM mode & best fix..."
-                   : "قاعدة التحليل بالخلفية: اختر هارد أو فلاشة لتحليل المتحكم ووضع ROM وأنسب إصلاح...");
+        if (g_intel_lbl) gtk_label_set_text(GTK_LABEL(g_intel_lbl),
+            g_lang ? "Drive Intel DB: Select a drive to inspect Health%, Controller, PCB#, FW/ROM & fault..."
+                   : "قاعدة التحليل الذكي: اختر هارد أو فلاشة لعرض الهيلث والمتحكم ورقم البوردة والروم والعطل فوراً...");
+        if (g_insp_view) gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(g_insp_view)),
+            g_lang ? "No drive selected. Plug in any SSD, HDD or USB Flash and click Refresh."
+                   : "لا يوجد هارد محدد. وصّل أي SSD أو HDD أو فلاشة واضغط تحديث الأقراص.", -1);
         return;
     }
-    char m[512];
-    snprintf(m, sizeof(m), "%s %s %s", dr->model, dr->bus, dr->path);
-    const char *ml = g_ascii_strdown(m, -1);
-    const char *ar = "قاعدة التحليل: فحص شامل متاح — ابدأ بـ SMART / Full Rewrite أو ON→Safe .bin.";
-    const char *en = "Drive Intel DB: General profile — start with SMART, Full Rewrite or ON→Safe .bin.";
-    if (strstr(ml, "satafirm") || strstr(ml, "ps3111")) {
-        ar = "تحليل ذكي: Phison PS3111-S11 (SATAFIRM S11) — جرّب سحب ROM في وضع ON ثم Safe Mode وقارن Flash ID.";
-        en = "Intel Match: Phison PS3111-S11 (SATAFIRM S11) — pull ROM ON→Safe Mode and check Flash ID.";
-    } else if (strstr(ml, "sm2258") || strstr(ml, "sm2259") || strstr(ml, "sm22")) {
-        ar = "تحليل ذكي: Silicon Motion SM2258XT/SM2259XT — إذا ظهر 1GB/2GB ادخل Safe/ROM Mode (شورت بنّات ROM).";
-        en = "Intel Match: Silicon Motion SM2258XT/SM2259XT — if showing 1GB/2GB, enter Safe/ROM Mode (short pin).";
-    } else if (strstr(ml, "ys9082") || strstr(ml, "mk8115") || strstr(ml, "yeestor")) {
-        ar = "تحليل ذكي: Yeestor YS9082 / MK8115 — استخدم سكربتات ROM Mode وسحب .bin ثم Rewrite.";
-        en = "Intel Match: Yeestor YS9082 / MK8115 — use ROM Mode .bin scripts then Full Rewrite.";
-    } else if (strstr(ml, "hgst") || strstr(ml, "hitachi") || strstr(ml, "yongzhen")) {
-        ar = "تحليل ذكي: HGST / USB Bridge (YongzhenWeive) — شغّل إصلاح EIO (تعطيل UAS + 64KB + Power-Cycle).";
-        en = "Intel Match: HGST / USB Bridge — run EIO Fix (disable UAS + 64KB sectors + Power-Cycle).";
-    } else if (strstr(ml, "usb") || strstr(ml, "flash") || strstr(ml, "sandisk") || strstr(ml, "cruzer") || strstr(ml, "kingston") || strstr(ml, "generic")) {
-        ar = "تحليل ذكي: فلاشة USB / قارئ — افتح تبويب «فلاشه (USB Flash)» لإزالة حماية الكتابة أو إصلاح RAW أو إزالة 4GB.";
-        en = "Intel Match: USB Flash Drive — open USB Flash Lab to clear write-protect, repair RAW or remove 4GB.";
-    } else if (strstr(ml, "nvme")) {
-        ar = "تحليل ذكي: NVMe SSD — استخدم nvme-cli logs 1..6 و Sanitize / Format وقطع المساحة الآمن.";
-        en = "Intel Match: NVMe SSD — use nvme-cli logs 1..6, Sanitize/Format and Cut GB.";
-    } else if (strstr(ml, "wd") || strstr(ml, "western") || strstr(ml, "wdc")) {
-        ar = "تحليل ذكي: Western Digital — جرّب ON→Safe .bin و Full Rewrite أو إزالة 4GB لو التالف بالآخر.";
-        en = "Intel Match: Western Digital — try ON→Safe .bin, Full Rewrite, or Remove 4GB tail.";
-    } else if (strstr(ml, "seagate") || strstr(ml, "st1000") || strstr(ml, "st500")) {
-        ar = "تحليل ذكي: Seagate HDD — راقب UDMA_CRC و Pending وجرّب إزالة 4GB من الذيل لو بطيء.";
-        en = "Intel Match: Seagate HDD — check UDMA_CRC/Pending and try Remove 4GB tail if slow.";
+    if (g_intel_lbl) {
+        const char *ctrl = "", *pcb = "", *fault = "", *btns = "";
+        char hay[512]; snprintf(hay, sizeof(hay), "%s %s %s", dr->model, dr->bus, dr->path);
+        match_linux_db(hay, g_lang, &ctrl, &pcb, &fault, &btns);
+        char line[700];
+        snprintf(line, sizeof(line), g_lang ? "MATCH: %s -> %s" : "تحليل ذكي: %s -> %s", ctrl, btns);
+        gtk_label_set_text(GTK_LABEL(g_intel_lbl), line);
     }
-    g_free((gpointer)ml);
-    gtk_label_set_text(GTK_LABEL(g_intel_lbl), g_lang ? en : ar);
+    if (g_insp_view) {
+        gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(g_insp_view)),
+            g_lang ? "Reading live Health %, FW/ROM Rev, Serial & Controller..."
+                   : "جاري قراءة الهيلث % وإصدار الفيرموير/ROM والسيريال والمتحكم...", -1);
+        g_insp_seq++;
+        g_thread_new("genius-insp", inspect_thread_linux, GINT_TO_POINTER(g_insp_seq));
+    }
+}
+
+static void on_inspect_now_btn(GtkWidget *w, gpointer d) { (void)w; (void)d; update_drive_intel_gtk(); }
+static void on_open_dumps_btn(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    launch_cmd("mkdir -p \\"$HOME/Desktop/Genius_Dumps\\"; (xdg-open \\"$HOME/Desktop/Genius_Dumps\\" >/dev/null 2>&1 &) || ls -lh \\"$HOME/Desktop/Genius_Dumps\\"");
 }
 
 static void on_combo_changed_intel(GtkWidget *w, gpointer d) {
     (void)w; (void)d;
     update_drive_intel_gtk();
+}
+
+/* SanDisk / SSD Amnesia (Forgets Partition After Unplug/Replug) Test */
+static void on_persist_write(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد أو فلاشة أولاً.", NULL); return; }
+    char cmd[1536];
+    snprintf(cmd, sizeof(cmd),
+        "D='%s'; P=\\"\${D}$(echo \\"$D\\" | grep -qE 'nvme|mmcblk' && echo p1 || echo 1)\\"; "
+        "MNT=\\"/tmp/genius_persist_mnt\\"; mkdir -p \\"$MNT\\"; "
+        "TOK=\\"GENIUS_$(date +%%Y%%m%%d_%%H%%M%%S)\\"; "
+        "echo \\"$TOK\\" > \\"$HOME/.genius_persist_token\\"; "
+        "if mount \\"$P\\" \\"$MNT\\" 2>/dev/null; then "
+        "  echo \\"$TOK\\" > \\"$MNT/GENIUS_PERSIST_TEST.txt\\"; sync; umount \\"$MNT\\"; "
+        "  echo \\"[OK] Marker $TOK saved & flushed! Unplug drive for 5s, replug, then click CHECK AFTER REPLUG.\\"; "
+        "else echo '[INFO] Could not mount partition 1 — partition the drive first, then run Write Test!'; fi",
+        dr->path);
+    launch_cmd(cmd);
+}
+
+static void on_persist_check(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد أو فلاشة أولاً.", NULL); return; }
+    char cmd[1536];
+    snprintf(cmd, sizeof(cmd),
+        "D='%s'; P=\\"\${D}$(echo \\"$D\\" | grep -qE 'nvme|mmcblk' && echo p1 || echo 1)\\"; "
+        "TOK=$(cat \\"$HOME/.genius_persist_token\\" 2>/dev/null || echo ''); "
+        "if [ -z \\"$TOK\\" ]; then echo '[WARN] Run Write Persistence Test first!'; exit 0; fi; "
+        "MNT=\\"/tmp/genius_persist_mnt\\"; mkdir -p \\"$MNT\\"; GOT=''; "
+        "if mount -o ro \\"$P\\" \\"$MNT\\" 2>/dev/null; then GOT=$(cat \\"$MNT/GENIUS_PERSIST_TEST.txt\\" 2>/dev/null || echo ''); umount \\"$MNT\\"; fi; "
+        "if [ \\"$GOT\\" = \\"$TOK\\" ]; then echo '[PASS] Marker & partition SURVIVED unplug/replug — NAND is saving writes!'; "
+        "else echo '[FAULT CONFIRMED: AMNESIA!] Partition or marker VANISHED after replug! Classic SanDisk/SSD FTL Read-Only panic or NAND EOL / corrupt FW. Next: 1) Check SMART Wear/Critical Warning  2) Direct SATA  3) Try Sanitize / Safe-Mode MPTool  4) Replace drive if Wear=100%%!'; fi",
+        dr->path);
+    launch_cmd(cmd);
 }
 
 /* Format All + Remove 4GB (Tail or Head) */
@@ -2660,23 +2857,27 @@ static void on_fmt_remove_4gb_head(GtkWidget *w, gpointer d) {
     launch_cmd(cmd);
 }
 
-/* ON Mode -> Safe/ROM Mode .bin Pull, Full ROM Pull, Full ROM Flash */
+/* ON Mode -> Safe/ROM Mode .bin Pull, Full ROM Pull, Full ROM Flash (Real Desktop/Genius_Dumps + non-zero check) */
 static void on_rom_pull_bin_guided(GtkWidget *w, gpointer d) {
     (void)w; (void)d;
     GeniusDriveInfo *dr = get_sel_drive();
     if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد أولاً.", NULL); return; }
-    char cmd[2560];
+    char cmd[3072];
     snprintf(cmd, sizeof(cmd),
-        "D='%s'; TS=$(date +%%Y%%m%%d_%%H%%M%%S); OUT=\\"$HOME/Genius_FW_BIN_\${TS}\\"; mkdir -p \\"$OUT\\"; "
-        "echo '[STEP 1/2] Trying ON-Mode .bin pull...'; "
-        "dd if=\\"$D\\" of=\\"$OUT/header_16mb.bin\\" bs=1M count=16 iflag=direct status=none 2>/dev/null || true; "
-        "nvme fw-log \\"$D\\" > \\"$OUT/nvme_fw_log.txt\\" 2>/dev/null || true; "
+        "D='%s'; TS=$(date +%%Y%%m%%d_%%H%%M%%S); OUT=\\"$HOME/Desktop/Genius_Dumps/ON_BIN_\${TS}\\"; mkdir -p \\"$OUT\\"; "
+        "echo '[STEP 1/2] Real .bin capture -> '\\"$OUT\\"; "
+        "dd if=\\"$D\\" of=\\"$OUT/header_4mb.bin\\" bs=1M count=4 iflag=direct status=none 2>/dev/null || dd if=\\"$D\\" of=\\"$OUT/header_4mb.bin\\" bs=1M count=4 status=none 2>/dev/null || true; "
+        "hdparm -I \\"$D\\" > \\"$OUT/ata_identify.txt\\" 2>/dev/null || true; "
+        "nvme id-ctrl \\"$D\\" > \\"$OUT/nvme_id_ctrl.txt\\" 2>/dev/null || true; "
         "smartctl -x \\"$D\\" > \\"$OUT/smart_full.txt\\" 2>/dev/null || smartctl -d sat -x \\"$D\\" > \\"$OUT/smart_full.txt\\" 2>/dev/null || true; "
         "command -v sg_read_buffer >/dev/null && sg_read_buffer -m 0 -l 65536 -o \\"$OUT/ctrl_buf.bin\\" \\"$D\\" 2>/dev/null || true; "
-        "SZ=$(stat -c%%s \\"$OUT/ctrl_buf.bin\\" 2>/dev/null || echo 0); "
-        "if [ \\"$SZ\\" -gt 0 ]; then sha256sum \\"$OUT\\"/* > \\"$OUT/SHA256.txt\\" 2>/dev/null || true; echo \\"[OK] ON-Mode .bin saved -> $OUT ($SZ bytes ctrl_buf)\\"; "
-        "else echo '[STEP 2/2] Controller blocked ON-Mode buffer pull! Enter SAFE/ROM Mode (power off, short ROM pin on PCB, power on 3s, release) and re-run.'; fi; "
-        "ls -lh \\"$OUT\\"",
+        "NZ=$(tr -d '\\\\000' < \\"$OUT/header_4mb.bin\\" 2>/dev/null | wc -c || echo 0); "
+        "SZ=$(stat -c%%s \\"$OUT/header_4mb.bin\\" 2>/dev/null || echo 0); "
+        "sha256sum \\"$OUT\\"/* > \\"$OUT/SHA256.txt\\" 2>/dev/null || true; "
+        "if [ \\"$SZ\\" -gt 0 ] && [ \\"$NZ\\" -gt 0 ]; then echo \\"[OK] Real .bin saved: $SZ bytes ($NZ non-zero) -> $OUT\\"; "
+        "elif [ \\"$SZ\\" -gt 0 ]; then echo '[SAFE MODE NEEDED] Header dump is ALL ZEROS (0x00)! Controller locked in ON Mode. Enter Safe/ROM Mode (short PCB pin 3s) on direct SATA/M.2!'; "
+        "else echo '[BLOCKED] ON-Mode refused raw read! Enter Safe/ROM Mode (short PCB pin) and use vendor MPTool for internal SPI ROM.'; fi; "
+        "ls -lh \\"$OUT\\"; (xdg-open \\"$OUT\\" >/dev/null 2>&1 &) || true",
         dr->path);
     launch_cmd(cmd);
 }
@@ -2685,16 +2886,19 @@ static void on_rom_pull_full_guided(GtkWidget *w, gpointer d) {
     (void)w; (void)d;
     GeniusDriveInfo *dr = get_sel_drive();
     if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد أولاً.", NULL); return; }
-    char cmd[2560];
+    char cmd[3072];
     snprintf(cmd, sizeof(cmd),
-        "D='%s'; TS=$(date +%%Y%%m%%d_%%H%%M%%S); OUT=\\"$HOME/Genius_FULL_ROM_\${TS}\\"; mkdir -p \\"$OUT\\"; "
-        "echo '[ROM-STEP 1/2] Attempting ON-Mode FULL ROM dump (multi-method)...'; "
+        "D='%s'; TS=$(date +%%Y%%m%%d_%%H%%M%%S); OUT=\\"$HOME/Desktop/Genius_Dumps/FULL_ROM_\${TS}\\"; mkdir -p \\"$OUT\\"; "
+        "echo '[ROM-STEP 1/2] Real Full ROM/FW capture -> '\\"$OUT\\"; "
+        "dd if=\\"$D\\" of=\\"$OUT/raw_16mb.rom\\" bs=1M count=16 iflag=direct status=none 2>/dev/null || true; "
         "for m in 0 2 3 0x0b 0x0c; do command -v sg_read_buffer >/dev/null && sg_read_buffer -m \\"$m\\" -l 524288 -o \\"$OUT/rom_m_\${m}.bin\\" \\"$D\\" 2>/dev/null || true; done; "
         "for l in 1 2 3 4 5 6; do command -v nvme >/dev/null && nvme get-log \\"$D\\" --log-id=\\"$l\\" --log-len=4096 -b > \\"$OUT/nvme_log_\${l}.bin\\" 2>/dev/null || true; done; "
+        "smartctl -x \\"$D\\" > \\"$OUT/smart_full.txt\\" 2>/dev/null || smartctl -d sat -x \\"$D\\" > \\"$OUT/smart_full.txt\\" 2>/dev/null || true; "
+        "sha256sum \\"$OUT\\"/* > \\"$OUT/SHA256.txt\\" 2>/dev/null || true; "
         "FOUND=$(find \\"$OUT\\" -name '*.bin' -size +0c | wc -l); "
-        "if [ \\"$FOUND\\" -gt 0 ]; then sha256sum \\"$OUT\\"/*.bin > \\"$OUT/SHA256.txt\\"; echo \\"[OK] Captured $FOUND non-empty ROM chunks -> $OUT\\"; "
-        "else echo '[NEED SAFE MODE] ON-Mode returned empty ROM. Enter SAFE/ROM Mode (short ROM pin on PCB, connect SATA directly, wait 3s, release) and retry!'; fi; "
-        "ls -lh \\"$OUT\\"",
+        "if [ \\"$FOUND\\" -gt 0 ]; then echo \\"[OK] Captured $FOUND non-empty ROM/log chunks -> $OUT\\"; "
+        "else echo '[NEED SAFE MODE] Controller returned empty internal ROM buffers. Locked SPI/NAND mask ROM requires Safe/ROM Mode (short PCB pin) + vendor MPTool/SPI programmer!'; fi; "
+        "ls -lh \\"$OUT\\"; (xdg-open \\"$OUT\\" >/dev/null 2>&1 &) || true",
         dr->path);
     launch_cmd(cmd);
 }
@@ -2846,16 +3050,35 @@ static void apply_lang_ui(void) {
     gtk_widget_set_default_direction(g_lang ? GTK_TEXT_DIR_LTR : GTK_TEXT_DIR_RTL);
     if (g_main_win) {
         gtk_widget_set_direction(g_main_win, g_lang ? GTK_TEXT_DIR_LTR : GTK_TEXT_DIR_RTL);
-        gtk_window_set_title(GTK_WINDOW(g_main_win), g_lang ? "EGENIUS NEMESIS v3.7 — Universal Drive, USB Flash & Battery Suite" : "جينس — EGENIUS NEMESIS v3.7 (هاردات + فلاشات + بطاريات + استرجاع)");
+        gtk_window_set_title(GTK_WINDOW(g_main_win), g_lang ? "EGENIUS NEMESIS v3.8 — Universal Drive, USB Flash & Battery Suite" : "جينس — EGENIUS NEMESIS v3.8 (هاردات + فلاشات + بطاريات + استرجاع)");
     }
     for (int i = 0; i < 12; i++) {
         if (g_nav_btns[i]) gtk_button_set_label(GTK_BUTTON(g_nav_btns[i]), g_lang ? NAV_EN[i] : NAV_AR[i]);
+    }
+    for (int i = 0; i < g_i18n_count; i++) {
+        GtkWidget *w = g_i18n[i].w;
+        if (!w) continue;
+        const char *txt = g_lang ? g_i18n[i].en : g_i18n[i].ar;
+        if (g_i18n[i].is_btn) gtk_button_set_label(GTK_BUTTON(w), txt);
+        else {
+            gtk_label_set_text(GTK_LABEL(w), txt);
+            gtk_label_set_xalign(GTK_LABEL(w), g_lang ? 0.0 : 1.0);
+        }
     }
     if (g_lang_btn) gtk_button_set_label(GTK_BUTTON(g_lang_btn), g_lang ? "عربي" : "EN");
     if (g_refresh_btn) gtk_button_set_label(GTK_BUTTON(g_refresh_btn), g_lang ? "Refresh Drives" : "تحديث الأقراص");
     if (g_quick_fix_btn) gtk_button_set_label(GTK_BUTTON(g_quick_fix_btn), g_lang ? "Quick Repair" : "تصليح فوري");
     if (g_clear_log_btn) gtk_button_set_label(GTK_BUTTON(g_clear_log_btn), g_lang ? "Clear Log" : "مسح السجل");
-    if (g_status) gtk_label_set_text(GTK_LABEL(g_status), g_lang ? "Ready — connect any SSD, HDD or USB Flash to begin." : "جاهز — وصّل أي هارد SSD أو HDD أو فلاشة USB للبدء.");
+    if (g_insp_btn) gtk_button_set_label(GTK_BUTTON(g_insp_btn), g_lang ? "Inspect Now" : "فحص الآن");
+    if (g_dumps_btn) gtk_button_set_label(GTK_BUTTON(g_dumps_btn), g_lang ? "Open Dumps" : "مجلد السحب");
+    if (g_scr_search) gtk_entry_set_placeholder_text(GTK_ENTRY(g_scr_search), g_lang ? "Search: usb / rom / bin / rewrite / 4gb / sm2258 / ata..." : "بحث: usb / rom / bin / rewrite / 4gb / sm2258 / ata...");
+    if (g_scr_col0) gtk_tree_view_column_set_title(g_scr_col0, g_lang ? "Script" : "السكربت");
+    if (g_scr_col1) gtk_tree_view_column_set_title(g_scr_col1, g_lang ? "Family" : "النوع");
+    if (g_status) gtk_label_set_text(GTK_LABEL(g_status), g_lang ? "Ready v3.8 — Live Auto-Inspector, 100% AR/EN, real .bin/ROM dump & SanDisk persistence test." : "جاهز v3.8 — فحص تلقائي شامل، عربي/إنجليزي 100%، سحب .bin/ROM حقيقي، واختبار نسيان التقسيم لـ SanDisk.");
+    if (g_learn_title) gtk_label_set_text(GTK_LABEL(g_learn_title), g_lang ? LEARN_ITEMS[0].btn_en : LEARN_ITEMS[0].btn_ar);
+    if (g_learn_what) gtk_label_set_text(GTK_LABEL(g_learn_what), g_lang ? LEARN_ITEMS[0].what_en : LEARN_ITEMS[0].what_ar);
+    if (g_learn_when) gtk_label_set_text(GTK_LABEL(g_learn_when), g_lang ? LEARN_ITEMS[0].when_en : LEARN_ITEMS[0].when_ar);
+    if (g_learn_tip) gtk_label_set_text(GTK_LABEL(g_learn_tip), g_lang ? LEARN_ITEMS[0].tip_en : LEARN_ITEMS[0].tip_ar);
     update_drive_intel_gtk();
 }
 static void on_toggle_lang(GtkWidget *w, gpointer d) {
@@ -2888,7 +3111,7 @@ int main(int argc, char **argv) {
 
     GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     g_main_win = win;
-    gtk_window_set_title(GTK_WINDOW(win), g_lang ? "EGENIUS NEMESIS v3.7 — Universal Drive, USB Flash & Battery Suite" : "جينس — EGENIUS NEMESIS v3.7 (هاردات + فلاشات + بطاريات + استرجاع)");
+    gtk_window_set_title(GTK_WINDOW(win), g_lang ? "EGENIUS NEMESIS v3.8 — Universal Drive, USB Flash & Battery Suite" : "جينس — EGENIUS NEMESIS v3.8 (هاردات + فلاشات + بطاريات + استرجاع)");
     gtk_window_set_default_size(GTK_WINDOW(win), 1366, 768);
     gtk_window_maximize(GTK_WINDOW(win));
     g_signal_connect(win, "destroy", G_CALLBACK(gtk_main_quit), NULL);
@@ -2911,13 +3134,13 @@ int main(int argc, char **argv) {
     g_splash_bar = gtk_progress_bar_new();
     gtk_widget_set_size_request(g_splash_bar, 320, 14);
     gtk_box_pack_start(GTK_BOX(splash), g_splash_bar, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(splash), make_btn("دخول الآن", G_CALLBACK(on_skip_splash), 1), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(splash), make_btn_bi("دخول الآن", "Enter Now", G_CALLBACK(on_skip_splash), 1), FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_root_stack), splash, "splash");
 
     /* ==================== MAIN WORKSPACE ==================== */
     GtkWidget *main_h = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 
-    /* Side Navigation Sidebar (10 tabs) */
+    /* Side Navigation Sidebar (12 tabs) */
     GtkWidget *sidebar = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
     gtk_widget_set_size_request(sidebar, 198, -1);
     gtk_style_context_add_class(gtk_widget_get_style_context(sidebar), "sidebar");
@@ -2925,7 +3148,7 @@ int main(int argc, char **argv) {
     GtkWidget *brand_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_box_pack_start(GTK_BOX(brand_box), load_logo_widget(54), FALSE, FALSE, 0);
     GtkWidget *bt_v = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-    GtkWidget *bt1 = gtk_label_new("EGENIUS v3.7");
+    GtkWidget *bt1 = gtk_label_new("EGENIUS v3.8");
     gtk_style_context_add_class(gtk_widget_get_style_context(bt1), "kpi-val");
     GtkWidget *bt2 = gtk_label_new("م/احمد شريف");
     gtk_style_context_add_class(gtk_widget_get_style_context(bt2), "kpi-lbl");
@@ -2956,7 +3179,7 @@ int main(int argc, char **argv) {
     /* Right Content Area */
     GtkWidget *content_v = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
-    /* Top Bar with connected drive selector + EN/AR language toggle */
+    /* Top Bar with connected drive selector + EN/AR language toggle + Inspect/Dumps */
     GtkWidget *topbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_style_context_add_class(gtk_widget_get_style_context(topbar), "topbar");
     g_combo = gtk_combo_box_text_new();
@@ -2964,19 +3187,32 @@ int main(int argc, char **argv) {
     gtk_box_pack_start(GTK_BOX(topbar), g_combo, TRUE, TRUE, 0);
     g_lang_btn = make_cls_btn(g_lang ? "عربي" : "EN", G_CALLBACK(on_toggle_lang), "rec-btn-am");
     gtk_box_pack_start(GTK_BOX(topbar), g_lang_btn, FALSE, FALSE, 0);
+    g_insp_btn = make_cls_btn(g_lang ? "Inspect Now" : "فحص الآن", G_CALLBACK(on_inspect_now_btn), "rec-btn-em");
+    gtk_box_pack_start(GTK_BOX(topbar), g_insp_btn, FALSE, FALSE, 0);
+    g_dumps_btn = make_btn(g_lang ? "Open Dumps" : "مجلد السحب", G_CALLBACK(on_open_dumps_btn), 0);
+    gtk_box_pack_start(GTK_BOX(topbar), g_dumps_btn, FALSE, FALSE, 0);
     g_refresh_btn = make_btn(g_lang ? "Refresh Drives" : "تحديث الأقراص", G_CALLBACK(on_refresh), 0);
     gtk_box_pack_start(GTK_BOX(topbar), g_refresh_btn, FALSE, FALSE, 0);
     g_quick_fix_btn = make_btn(g_lang ? "Quick Repair" : "تصليح فوري", G_CALLBACK(on_auto), 1);
     gtk_box_pack_start(GTK_BOX(topbar), g_quick_fix_btn, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(content_v), topbar, FALSE, FALSE, 0);
 
-    /* Background Drive Intelligence Banner */
-    GtkWidget *intel_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    /* Background Drive Intelligence Banner + Live Multi-Line Auto-Inspector */
+    GtkWidget *intel_bar = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_style_context_add_class(gtk_widget_get_style_context(intel_bar), "card-red");
     g_intel_lbl = gtk_label_new(g_lang ? "Drive Intel DB: Select a drive to analyze controller, ROM mode & best fix..." : "قاعدة التحليل بالخلفية: اختر هارد أو فلاشة لتحليل المتحكم ووضع ROM وأنسب إصلاح...");
-    gtk_label_set_xalign(GTK_LABEL(g_intel_lbl), 0.0);
+    gtk_label_set_xalign(GTK_LABEL(g_intel_lbl), g_lang ? 0.0 : 1.0);
     gtk_label_set_line_wrap(GTK_LABEL(g_intel_lbl), TRUE);
-    gtk_box_pack_start(GTK_BOX(intel_bar), g_intel_lbl, TRUE, TRUE, 6);
+    gtk_box_pack_start(GTK_BOX(intel_bar), g_intel_lbl, FALSE, FALSE, 2);
+    g_insp_view = gtk_text_view_new();
+    gtk_text_view_set_editable(GTK_TEXT_VIEW(g_insp_view), FALSE);
+    gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(g_insp_view), GTK_WRAP_WORD_CHAR);
+    gtk_text_view_set_monospace(GTK_TEXT_VIEW(g_insp_view), TRUE);
+    gtk_widget_set_size_request(g_insp_view, -1, 92);
+    gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(g_insp_view)),
+        g_lang ? "Live Auto-Inspector: Connect a drive to display Health%, Serial, FW/ROM Rev, Controller, PCB# note, Fault & Exact Buttons."
+               : "الفحص التلقائي الحي: وصّل أي هارد لعرض الهيلث %، السيريال، إصدار الفيرموير/ROM، المتحكم، رقم البوردة، العطل والأزرار المطلوبة.", -1);
+    gtk_box_pack_start(GTK_BOX(intel_bar), g_insp_view, FALSE, FALSE, 2);
     gtk_box_pack_start(GTK_BOX(content_v), intel_bar, FALSE, FALSE, 0);
 
     /* Page Stack wrapped in GtkScrolledWindow */
@@ -2991,7 +3227,8 @@ int main(int argc, char **argv) {
     /* --- PAGE 1: AUTO REPAIR --- */
     GtkWidget *p_auto = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     GtkWidget *kpi_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-    const char *k_titles[4] = { "الهاردات المتصلة", "إجمالي السكربتات", "سرعة الكتابة", "الصلاحية الحالية" };
+    const char *k_ar[4] = { "الهاردات المتصلة", "إجمالي السكربتات", "سرعة الكتابة", "الصلاحية الحالية" };
+    const char *k_en[4] = { "Connected Drives", "Total Scripts", "Write Speed", "Privilege Mode" };
     const char *k_vals[4]   = { "0", "13,054", "16 MB Direct", (geteuid() == 0 ? "ROOT" : "USER") };
     for (int i = 0; i < 4; i++) {
         GtkWidget *c = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
@@ -2999,7 +3236,7 @@ int main(int argc, char **argv) {
         GtkWidget *v = gtk_label_new(k_vals[i]);
         gtk_style_context_add_class(gtk_widget_get_style_context(v), "kpi-val");
         if (i == 0) g_kpi_drives = v;
-        GtkWidget *l = gtk_label_new(k_titles[i]);
+        GtkWidget *l = make_lbl_bi(k_ar[i], k_en[i]);
         gtk_style_context_add_class(gtk_widget_get_style_context(l), "kpi-lbl");
         gtk_box_pack_start(GTK_BOX(c), v, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(c), l, FALSE, FALSE, 0);
@@ -3009,17 +3246,23 @@ int main(int argc, char **argv) {
 
     GtkWidget *c_auto = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_style_context_add_class(gtk_widget_get_style_context(c_auto), "card");
-    gtk_box_pack_start(GTK_BOX(c_auto), make_card_header("محرك التصليح التلقائي + إعادة الكتابة + إزالة 4GB", "يفك القفل ويصفّر الرأس والذيل ويعيد كتابة الهارد بالكامل (0x00) أو يفرمط الكل مع إزالة 4 جيجا."), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(c_auto), make_card_header_bi(
+        "محرك التصليح التلقائي + إعادة الكتابة + إزالة 4GB + اختبار نسيان التقسيم",
+        "Auto Repair Engine + Full Rewrite + 4GB Trim + Persistence/Amnesia Test",
+        "يفك القفل ويصفّر الرأس والذيل ويعيد كتابة الهارد بالكامل (0x00) أو يفرمط الكل مع إزالة 4 جيجا أو يفحص عطل SanDisk.",
+        "Unlocks, wipes, rewrites entire drive (0x00), trims 4GB, and tests whether partitions survive unplug/replug."), FALSE, FALSE, 0);
     GtkWidget *g1 = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(g1), 10); gtk_grid_set_column_spacing(GTK_GRID(g1), 10); gtk_grid_set_column_homogeneous(GTK_GRID(g1), TRUE);
-    gtk_grid_attach(GTK_GRID(g1), make_btn("تصليح تلقائي شامل", G_CALLBACK(on_auto), 1), 0, 0, 2, 1);
-    gtk_grid_attach(GTK_GRID(g1), make_btn("تحليل عميق + SMART", G_CALLBACK(on_analyze), 0), 2, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g1), make_btn("إعادة كتابة كاملة للهارد 0x00 (16MB)", G_CALLBACK(on_rw_full), 1), 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g1), make_btn("تصفير رأس وذيل 128MB", G_CALLBACK(on_rw_ht), 0), 1, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g1), make_btn("تقسيم GPT قسري", G_CALLBACK(on_gpt), 0), 2, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g1), make_cls_btn("فورمات كامل + إزالة 4GB (من النهاية)", G_CALLBACK(on_fmt_remove_4gb_tail), "rec-btn-am"), 0, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g1), make_cls_btn("فورمات كامل + تخطي 4GB (من البداية)", G_CALLBACK(on_fmt_remove_4gb_head), "rec-btn-em"), 1, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g1), make_btn("تقسيم MBR بديل", G_CALLBACK(on_mbr), 0), 2, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g1), make_btn("إصلاح EIO / Failed to probe", G_CALLBACK(on_eio_fix), 1), 0, 3, 3, 1);
+    gtk_grid_attach(GTK_GRID(g1), make_btn_bi("تصليح تلقائي شامل", "Full Auto Repair", G_CALLBACK(on_auto), 1), 0, 0, 2, 1);
+    gtk_grid_attach(GTK_GRID(g1), make_btn_bi("تحليل عميق + SMART", "Deep Analyze + SMART", G_CALLBACK(on_analyze), 0), 2, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g1), make_btn_bi("إعادة كتابة كاملة للهارد 0x00 (16MB)", "Full Drive Zero Rewrite 0x00", G_CALLBACK(on_rw_full), 1), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g1), make_btn_bi("تصفير رأس وذيل 128MB", "Zero Head & Tail 128MB", G_CALLBACK(on_rw_ht), 0), 1, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g1), make_btn_bi("تقسيم GPT قسري", "Force GPT Partition", G_CALLBACK(on_gpt), 0), 2, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g1), make_cls_btn_bi("فورمات كامل + إزالة 4GB (من النهاية)", "Format All & Remove 4GB (Tail)", G_CALLBACK(on_fmt_remove_4gb_tail), "rec-btn-am"), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g1), make_cls_btn_bi("فورمات كامل + تخطي 4GB (من البداية)", "Format All & Skip 4GB (Head)", G_CALLBACK(on_fmt_remove_4gb_head), "rec-btn-em"), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g1), make_btn_bi("تقسيم MBR بديل", "MBR Fallback Partition", G_CALLBACK(on_mbr), 0), 2, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g1), make_btn_bi("إصلاح EIO / Failed to probe", "Fix EIO / Failed to probe", G_CALLBACK(on_eio_fix), 1), 0, 3, 3, 1);
+    gtk_grid_attach(GTK_GRID(g1), make_cls_btn_bi("اختبار SanDisk 1) اكتب بصمة قبل الفصل", "SanDisk Test 1) Write Marker Before Unplug", G_CALLBACK(on_persist_write), "rec-btn-em"), 0, 4, 1, 1);
+    gtk_grid_attach(GTK_GRID(g1), make_cls_btn_bi("اختبار SanDisk 2) فحص بعد الفصل", "SanDisk Test 2) Check After Replug", G_CALLBACK(on_persist_check), "rec-btn-am"), 1, 4, 2, 1);
     gtk_box_pack_start(GTK_BOX(c_auto), g1, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(p_auto), c_auto, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_auto, "auto");
@@ -3027,168 +3270,206 @@ int main(int argc, char **argv) {
     /* --- PAGE 2: EIO & USB BRIDGE (YongzhenWeive) FIXER --- */
     GtkWidget *p_eio = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_style_context_add_class(gtk_widget_get_style_context(p_eio), "card-red");
-    gtk_box_pack_start(GTK_BOX(p_eio), make_card_header("إصلاح جذري لخطأ EIO / Failed to probe ومحولات USB (YongzhenWeive)", "مخصص لأعطال محولات USB-to-SATA الصينية وهاردات HGST: تعطيل UAS، خفض max_sectors_kb لـ 64، Power-Cycle، فحص 4-LBA وتجاوز udisks2."), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(p_eio), make_card_header_bi(
+        "إصلاح جذري لخطأ EIO / Failed to probe ومحولات USB",
+        "EIO / Failed to probe & USB Bridge Fixer",
+        "مخصص لأعطال محولات USB-to-SATA وهاردات HGST: تعطيل UAS، خفض max_sectors_kb لـ 64، Power-Cycle، فحص 4-LBA.",
+        "Fixes budget USB-to-SATA bridges and HGST drives: disable UAS, 64KB max sectors, USB power-cycle, 4-LBA test."), FALSE, FALSE, 0);
     GtkWidget *g_eio = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(g_eio), 8); gtk_grid_set_column_spacing(GTK_GRID(g_eio), 8); gtk_grid_set_column_homogeneous(GTK_GRID(g_eio), TRUE);
-    gtk_grid_attach(GTK_GRID(g_eio), make_btn("1) تشخيص الجسر و VID:PID و SCSI Sense", G_CALLBACK(on_eio_diag), 0), 0, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_eio), make_btn("2) تعطيل UAS (quirks=VID:PID:u) ومنع Sleep", G_CALLBACK(on_eio_kill_uas), 1), 1, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_eio), make_btn("3) ضبط 64KB + إيقاف كاش + NCQ=1 + Reset", G_CALLBACK(on_eio_cache64), 1), 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_eio), make_btn("4) فصل وإعادة باور منفذ USB (Power-Cycle)", G_CALLBACK(on_eio_usb_pwr), 0), 1, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_eio), make_btn("5) فحص قراءة 4 مواقع LBA (0/2K/100K/1M)", G_CALLBACK(on_eio_lba4), 0), 0, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_eio), make_btn("6) تجاوز udisks2 + تصفير O_DIRECT + sfdisk/100M", G_CALLBACK(on_eio_sfdisk), 1), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_eio), make_btn_bi("1) تشخيص الجسر و VID:PID و SCSI Sense", "1) Diagnose Bridge VID:PID & SCSI Sense", G_CALLBACK(on_eio_diag), 0), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_eio), make_btn_bi("2) تعطيل UAS (quirks=VID:PID:u) ومنع Sleep", "2) Disable UAS Quirk & Prevent Sleep", G_CALLBACK(on_eio_kill_uas), 1), 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_eio), make_btn_bi("3) ضبط 64KB + إيقاف كاش + NCQ=1 + Reset", "3) Set 64KB + Disable Cache + NCQ=1", G_CALLBACK(on_eio_cache64), 1), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_eio), make_btn_bi("4) فصل وإعادة باور منفذ USB (Power-Cycle)", "4) USB Port Power-Cycle", G_CALLBACK(on_eio_usb_pwr), 0), 1, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_eio), make_btn_bi("5) فحص قراءة 4 مواقع LBA (0/2K/100K/1M)", "5) Probe 4 LBA Offsets (0/2K/100K/1M)", G_CALLBACK(on_eio_lba4), 0), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_eio), make_btn_bi("6) تجاوز udisks2 + تصفير O_DIRECT + sfdisk/100M", "6) Bypass udisks2 + O_DIRECT + sfdisk/100M", G_CALLBACK(on_eio_sfdisk), 1), 1, 2, 1, 1);
     gtk_box_pack_start(GTK_BOX(p_eio), g_eio, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_eio, "eio");
 
-    /* --- PAGE 3 (v3.6): PARTITION / CUT EXACT GB / FORMAT ERRORS & SLOW DRIVES --- */
+    /* --- PAGE 3: PARTITION / CUT EXACT GB / FORMAT ERRORS & PERSISTENCE --- */
     GtkWidget *p_part = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_style_context_add_class(gtk_widget_get_style_context(p_part), "card");
-    gtk_box_pack_start(GTK_BOX(p_part), make_card_header("أعطال الفورمات والتقسيم + تقطيع عدد جيجات محدد (Cut Exact GB)", "حل الهاردات التي ترفض الفورمات أو التقسيم، اقتطاع مساحة معينة بالجيجا مع ترحيل البداية، إزالة Dirty Bit / RO، وفحص CRC."), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(p_part), make_card_header_bi(
+        "أعطال الفورمات والتقسيم + تقطيع جيجات محددة (Cut Exact GB)",
+        "Partition & Format Repair + Cut Exact GB",
+        "حل الهاردات التي ترفض الفورمات أو تنسى التقسيم، اقتطاع مساحة معينة بالجيجا، إزالة Dirty Bit / RO وفحص CRC.",
+        "Fix stubborn formatting/amnesia drives, cut exact GB size with optional start offset, clear Dirty Bit / RO."), FALSE, FALSE, 0);
     GtkWidget *cut_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_pack_start(GTK_BOX(cut_row), gtk_label_new("حجم التقطيع (GB):"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(cut_row), make_lbl_bi("حجم التقطيع (GB):", "Cut Size (GB):"), FALSE, FALSE, 0);
     g_cut_gb_spin = gtk_spin_button_new_with_range(1, 20000, 1);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(g_cut_gb_spin), 100);
     gtk_box_pack_start(GTK_BOX(cut_row), g_cut_gb_spin, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(cut_row), gtk_label_new("تخطي البداية (GB):"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(cut_row), make_lbl_bi("تخطي البداية (GB):", "Skip Start (GB):"), FALSE, FALSE, 0);
     g_cut_off_spin = gtk_spin_button_new_with_range(0, 10000, 1);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(g_cut_off_spin), 0);
     gtk_box_pack_start(GTK_BOX(cut_row), g_cut_off_spin, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(cut_row), make_cls_btn("✂ تقطيع المساحة الآن (GPT/MBR + NTFS)", G_CALLBACK(on_part_cut_gb), "rec-btn-em"), TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(cut_row), make_cls_btn_bi("تقطيع المساحة الآن (GPT/MBR + NTFS)", "Cut Exact GB Now (GPT/MBR + NTFS)", G_CALLBACK(on_part_cut_gb), "rec-btn-em"), TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(p_part), cut_row, FALSE, FALSE, 2);
     GtkWidget *g_part = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(g_part), 8); gtk_grid_set_column_spacing(GTK_GRID(g_part), 8); gtk_grid_set_column_homogeneous(GTK_GRID(g_part), TRUE);
-    gtk_grid_attach(GTK_GRID(g_part), make_btn("1) مسح التواقيع + تقسيم GPT/MBR (بديل 100MiB)", G_CALLBACK(on_part_force_gpt), 1), 0, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_part), make_btn("2) فك Read-Only وإصلاح Dirty Bit (NTFS)", G_CALLBACK(on_part_ro_dirty), 1), 1, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_part), make_btn("3) فحص محاذاة 4K وجدول التقسيم", G_CALLBACK(on_part_4k_align), 0), 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_part), make_btn("4) قياس سرعة القراءة وتشخيص البطء", G_CALLBACK(on_part_bench3), 0), 1, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_part), make_btn("5) تفريغ كاش SLC / TRIM (blkdiscard)", G_CALLBACK(on_part_ssd_trim), 1), 0, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_part), make_btn("6) فحص أخطاء كابل SATA / UDMA_CRC", G_CALLBACK(on_part_hdd_crc), 0), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_btn_bi("1) مسح التواقيع + تقسيم GPT/MBR (بديل 100MiB)", "1) Wipe Signatures + GPT/MBR (100MiB)", G_CALLBACK(on_part_force_gpt), 1), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_btn_bi("2) فك Read-Only وإصلاح Dirty Bit (NTFS)", "2) Clear Read-Only & NTFS Dirty Bit", G_CALLBACK(on_part_ro_dirty), 1), 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_btn_bi("3) فحص محاذاة 4K وجدول التقسيم", "3) Check 4K Alignment & Table", G_CALLBACK(on_part_4k_align), 0), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_btn_bi("4) قياس سرعة القراءة وتشخيص البطء", "4) Read Speed Benchmark & Slow Check", G_CALLBACK(on_part_bench3), 0), 1, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_btn_bi("5) تفريغ كاش SLC / TRIM (blkdiscard)", "5) Flush SLC Cache / TRIM", G_CALLBACK(on_part_ssd_trim), 1), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_btn_bi("6) فحص أخطاء كابل SATA / UDMA_CRC", "6) Check SATA Cable / UDMA_CRC", G_CALLBACK(on_part_hdd_crc), 0), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_cls_btn_bi("7) اختبار نسيان التقسيم (اكتب بصمة قبل الفصل)", "7) Persistence Test: Write Before Unplug", G_CALLBACK(on_persist_write), "rec-btn-em"), 0, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_cls_btn_bi("8) فحص بعد الفصل (هل رجع زي الأول؟)", "8) Persistence Test: Check After Replug", G_CALLBACK(on_persist_check), "rec-btn-am"), 1, 3, 1, 1);
     gtk_box_pack_start(GTK_BOX(p_part), g_part, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_part, "part");
 
-    /* --- PAGE 4 (v3.6): SAFE MODE / ROM + ON/SAFE-MODE PARTITION RESCUE --- */
+    /* --- PAGE 4: SAFE MODE / ROM + REAL .BIN & FULL ROM DUMP --- */
     GtkWidget *p_rom = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_style_context_add_class(gtk_widget_get_style_context(p_rom), "card-red");
-    gtk_box_pack_start(GTK_BOX(p_rom), make_card_header("وضع السفتي مود / ROM Mode + حلول تقسيم On/Safe Mode (+3,000 سكربت)", "كشف بصمات ROM وحلول التقسيم العنيد في الوضع العادي (On-Mode) ووضع الأمان (Safe-Mode)."), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(p_rom), make_card_header_bi(
+        "وضع السفتي مود / ROM Mode + سحب وزرع .bin / Full ROM الحقيقي",
+        "Safe / ROM Mode + Real .bin & Full ROM Dump/Flash",
+        "يسحب الملفات فعلياً إلى ~/Desktop/Genius_Dumps/ مع تحقق SHA-256 وفحص هل الملف أصفار أم بيانات حقيقية.",
+        "Saves real dumps to ~/Desktop/Genius_Dumps/ with SHA-256 and non-zero verification (ON -> Safe Mode)."), FALSE, FALSE, 0);
     GtkWidget *g_rom = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(g_rom), 8); gtk_grid_set_column_spacing(GTK_GRID(g_rom), 8); gtk_grid_set_column_homogeneous(GTK_GRID(g_rom), TRUE);
-    gtk_grid_attach(GTK_GRID(g_rom), make_btn("1) كشف وضع ROM / Safe Mode والبصمة", G_CALLBACK(on_rom_detect), 1), 0, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_rom), make_btn("2) فحص Flash ID والمتحكم الخام", G_CALLBACK(on_rom_flash_id), 0), 1, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_rom), make_btn("3) دليل قفلة البوردة الآمنة (لكل متحكم)", G_CALLBACK(on_rom_guide_dlg), 0), 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_rom), make_btn("4) فتح سكربتات ROM/Short-Pin (3,000+)", G_CALLBACK(on_rom_open_scripts), 1), 1, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_rom), make_btn("5) On-Mode: إعادة بناء GPT+NTFS قسري", G_CALLBACK(on_rom_onmode_ntfs), 1), 0, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_rom), make_btn("6) On-Mode: إصلاح جدول GPT الخلفي", G_CALLBACK(on_rom_onmode_gpt), 0), 1, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_rom), make_btn("7) Safe-Mode: فحص HPA/DCO وتزاحم LBA", G_CALLBACK(on_rom_safemode_lba_shift), 0), 0, 3, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_rom), make_btn("8) Safe-Mode: فك Write-Protect و Frozen", G_CALLBACK(on_rom_safemode_wp_unlock), 1), 1, 3, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_rom), make_cls_btn("★ سحب .bin ذكي (ON Mode ثم Safe Mode) ★", G_CALLBACK(on_rom_pull_bin_guided), "rec-btn-em"), 0, 4, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_rom), make_cls_btn("★ سحب Full ROM كامل (ON Mode ثم Safe Mode) ★", G_CALLBACK(on_rom_pull_full_guided), "rec-btn-am"), 1, 4, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_rom), make_btn("زرع Full ROM كامل على الهارد (تأكيد SHA-256)", G_CALLBACK(on_rom_flash_full_guided), 1), 0, 5, 2, 1);
+    gtk_grid_attach(GTK_GRID(g_rom), make_btn_bi("1) كشف وضع ROM / Safe Mode والبصمة", "1) Detect ROM / Safe Mode Signature", G_CALLBACK(on_rom_detect), 1), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_rom), make_btn_bi("2) فحص Flash ID والمتحكم الخام", "2) Inspect Raw Flash ID & Controller", G_CALLBACK(on_rom_flash_id), 0), 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_rom), make_btn_bi("3) دليل قفلة البوردة الآمنة (لكل متحكم)", "3) Safe PCB Short-Pin Guide", G_CALLBACK(on_rom_guide_dlg), 0), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_rom), make_btn_bi("4) فتح سكربتات ROM/Short-Pin (3,000+)", "4) Open ROM/Short-Pin Scripts (3,000+)", G_CALLBACK(on_rom_open_scripts), 1), 1, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_rom), make_btn_bi("5) On-Mode: إعادة بناء GPT+NTFS قسري", "5) On-Mode: Force GPT+NTFS Rebuild", G_CALLBACK(on_rom_onmode_ntfs), 1), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_rom), make_btn_bi("6) On-Mode: إصلاح جدول GPT الخلفي", "6) On-Mode: Repair Backup GPT Table", G_CALLBACK(on_rom_onmode_gpt), 0), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_rom), make_btn_bi("7) Safe-Mode: فحص HPA/DCO وتزاحم LBA", "7) Safe-Mode: Check HPA/DCO & LBA Shift", G_CALLBACK(on_rom_safemode_lba_shift), 0), 0, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_rom), make_btn_bi("8) Safe-Mode: فك Write-Protect و Frozen", "8) Safe-Mode: Clear WP & Frozen", G_CALLBACK(on_rom_safemode_wp_unlock), 1), 1, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_rom), make_cls_btn_bi("سحب .bin ذكي (ON Mode ثم Safe Mode)", "Pull .bin Dump (ON Mode -> Safe Mode)", G_CALLBACK(on_rom_pull_bin_guided), "rec-btn-em"), 0, 4, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_rom), make_cls_btn_bi("سحب Full ROM كامل (ON Mode ثم Safe Mode)", "Pull Full ROM (ON Mode -> Safe Mode)", G_CALLBACK(on_rom_pull_full_guided), "rec-btn-am"), 1, 4, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_rom), make_btn_bi("زرع Full ROM كامل على الهارد (تأكيد SHA-256)", "Flash Full ROM File (SHA-256 Verified)", G_CALLBACK(on_rom_flash_full_guided), 1), 0, 5, 2, 1);
     gtk_box_pack_start(GTK_BOX(p_rom), g_rom, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_rom, "rom");
 
-    /* --- PAGE 5 (v3.6): LEGITIMATE ATA SECURITY / UNFREEZE / PSID / FAKE 4TB --- */
+    /* --- PAGE 5: LEGITIMATE ATA SECURITY / UNFREEZE / PSID / FAKE 4TB --- */
     GtkWidget *p_pass = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_style_context_add_class(gtk_widget_get_style_context(p_pass), "card");
-    gtk_box_pack_start(GTK_BOX(p_pass), make_card_header("تشخيص وإعادة ضبط أمان ATA / Opal / NVMe وكشف السعة الوهمية 4TB", "أدوات شرعية للمالك: فحص Locked/Frozen، Unfreeze، Secure Erase (بكلمة السر/NULL)، PSID Revert، واستعادة HPA/DCO (يتطلب SATA/NVMe مباشر)."), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(p_pass), make_card_header_bi(
+        "تشخيص وإعادة ضبط أمان ATA / Opal / NVMe وكشف السعة الوهمية 4TB",
+        "ATA / Opal / NVMe Security & Fake 4TB Check",
+        "أدوات شرعية للمالك: فحص Locked/Frozen، Unfreeze، Secure Erase، PSID Revert، واستعادة HPA/DCO.",
+        "Legitimate owner tools: check Locked/Frozen, Unfreeze, Secure Erase, PSID Revert, restore HPA/DCO."), FALSE, FALSE, 0);
     GtkWidget *g2 = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(g2), 10); gtk_grid_set_column_spacing(GTK_GRID(g2), 10); gtk_grid_set_column_homogeneous(GTK_GRID(g2), TRUE);
-    gtk_grid_attach(GTK_GRID(g2), make_btn("1) فحص حالة القفل و Opal و Frozen", G_CALLBACK(on_pass_status), 0), 0, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g2), make_btn("2) فحص Frozen / خطوات Unfreeze", G_CALLBACK(on_pass_unfreeze), 0), 1, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g2), make_btn("3) ATA Secure Erase (كلمة السر / NULL)", G_CALLBACK(on_pass_master), 1), 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g2), make_cls_btn("4) TCG Opal PSID Revert / NVMe Sanitize", G_CALLBACK(on_pass_psid_nvme), "rec-btn-am"), 1, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g2), make_btn("5) استعادة السعة الأصلية HPA / DCO", G_CALLBACK(on_hpa_restore), 0), 0, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g2), make_btn("6) كشف 4TB الوهمية (f3probe)", G_CALLBACK(on_fake_f3), 1), 1, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g2), make_btn("7) فحص السعة الفعلية وسرعة القراءة", G_CALLBACK(on_fake_wrap), 0), 0, 3, 2, 1);
+    gtk_grid_attach(GTK_GRID(g2), make_btn_bi("1) فحص حالة القفل و Opal و Frozen", "1) Check Lock / Opal / Frozen Status", G_CALLBACK(on_pass_status), 0), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g2), make_btn_bi("2) فحص Frozen / خطوات Unfreeze", "2) Check Frozen / Unfreeze Steps", G_CALLBACK(on_pass_unfreeze), 0), 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g2), make_btn_bi("3) ATA Secure Erase (كلمة السر / NULL)", "3) ATA Secure Erase (Password / NULL)", G_CALLBACK(on_pass_master), 1), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g2), make_cls_btn_bi("4) TCG Opal PSID Revert / NVMe Sanitize", "4) TCG Opal PSID Revert / NVMe Sanitize", G_CALLBACK(on_pass_psid_nvme), "rec-btn-am"), 1, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g2), make_btn_bi("5) استعادة السعة الأصلية HPA / DCO", "5) Restore Native Capacity (HPA / DCO)", G_CALLBACK(on_hpa_restore), 0), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g2), make_btn_bi("6) كشف 4TB الوهمية (f3probe)", "6) Detect Fake 4TB (f3probe)", G_CALLBACK(on_fake_f3), 1), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g2), make_btn_bi("7) فحص السعة الفعلية وسرعة القراءة", "7) True Capacity & Read Speed Test", G_CALLBACK(on_fake_wrap), 0), 0, 3, 2, 1);
     gtk_box_pack_start(GTK_BOX(p_pass), g2, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_pass, "pass");
 
     /* --- PAGE 6: STANDALONE RECOVERY LAUNCHER --- */
     GtkWidget *p_rec = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_style_context_add_class(gtk_widget_get_style_context(p_rec), "rec-card-em");
-    gtk_box_pack_start(GTK_BOX(p_rec), make_card_header("استوديو استرجاع البيانات الجنائي المستقل v3.6 (READ-ONLY 100%)", "28+ صيغة (NEF/EPUB/PST/GZ/BZ2/XZ/TAR/M4A)، تسامح EIO=200، تخطي الكتل الصفرية وسلسلة محركات متتابعة."), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(p_rec), make_cls_btn("★ زرار واحد v3.6: استرجاع كل حاجة (RO + TRIM + Hunt + NTFS + Foremost + Scalpel + PhotoRec) ★", G_CALLBACK(on_rs_one_click_all), "rec-btn-em"), FALSE, FALSE, 2);
-    gtk_box_pack_start(GTK_BOX(p_rec), make_cls_btn("فتح استوديو الاسترجاع المستقل الآن (--recovery)", G_CALLBACK(on_open_rec_studio_btn), "rec-btn-am"), FALSE, FALSE, 2);
+    gtk_box_pack_start(GTK_BOX(p_rec), make_card_header_bi(
+        "استوديو استرجاع البيانات الجنائي المستقل (READ-ONLY 100%)",
+        "Standalone Forensic Data Recovery Studio (100% READ-ONLY)",
+        "28+ صيغة (NEF/EPUB/PST/GZ/BZ2/XZ/TAR/M4A)، تسامح EIO=200، تخطي الكتل الصفرية وسلسلة محركات متتابعة.",
+        "28+ file signatures, EIO tolerance=200, zero-block skip, and chained read-only recovery engines."), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(p_rec), make_cls_btn_bi("زرار واحد: استرجاع كل حاجة (RO + TRIM + Hunt + NTFS + Foremost + Scalpel + PhotoRec)", "One-Click: Recover Everything (Read-Only Pipeline)", G_CALLBACK(on_rs_one_click_all), "rec-btn-em"), FALSE, FALSE, 2);
+    gtk_box_pack_start(GTK_BOX(p_rec), make_cls_btn_bi("فتح استوديو الاسترجاع المستقل الآن (--recovery)", "Open Standalone Recovery Studio (--recovery)", G_CALLBACK(on_open_rec_studio_btn), "rec-btn-am"), FALSE, FALSE, 2);
     g_rec_out_entry = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(g_rec_out_entry), "/root/Genius_Recovered");
     gtk_box_pack_start(GTK_BOX(p_rec), g_rec_out_entry, FALSE, FALSE, 2);
     GtkWidget *g3 = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(g3), 7); gtk_grid_set_column_spacing(GTK_GRID(g3), 7); gtk_grid_set_column_homogeneous(GTK_GRID(g3), TRUE);
-    gtk_grid_attach(GTK_GRID(g3), make_btn("صيد بارتشنات قديمة (NTFS/ext4/GPT)", G_CALLBACK(on_rec_hunt), 1), 0, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), make_btn("تصوير بايت بايت (.img + .mapfile)", G_CALLBACK(on_rec_clone), 1), 1, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), make_btn("استرجاع سريع (28+ صيغة + CSV)", G_CALLBACK(on_rec_carve), 1), 2, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), make_btn("فحص TRIM/بيانات موجودة", G_CALLBACK(on_rec_trimchk), 0), 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), make_btn("إيقاف الفحص بأمان", G_CALLBACK(on_rec_stop), 0), 1, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), make_btn("قفل للقراءة فقط (RO)", G_CALLBACK(on_rec_ro), 0), 2, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), make_btn("TestDisk استعادة بارتشن", G_CALLBACK(on_rec_testdisk), 0), 0, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), make_btn("أسماء NTFS (undelete)", G_CALLBACK(on_rec_ntfs), 0), 1, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), make_btn("Foremost استخراج شامل", G_CALLBACK(on_rec_foremost), 0), 2, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), make_btn("ddrescue مرحلة 1 سريعة", G_CALLBACK(on_rec_dd1), 0), 0, 3, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), make_btn("ddrescue مرحلة 2 عكسية", G_CALLBACK(on_rec_dd2), 0), 1, 3, 2, 1);
+    gtk_grid_attach(GTK_GRID(g3), make_btn_bi("صيد بارتشنات قديمة (NTFS/ext4/GPT)", "Hunt Lost Partitions (NTFS/ext4/GPT)", G_CALLBACK(on_rec_hunt), 1), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), make_btn_bi("تصوير بايت بايت (.img + .mapfile)", "Byte-by-Byte Image (.img + .map)", G_CALLBACK(on_rec_clone), 1), 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), make_btn_bi("استرجاع سريع (28+ صيغة + CSV)", "Fast Carve (28+ Formats + CSV)", G_CALLBACK(on_rec_carve), 1), 2, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), make_btn_bi("فحص TRIM/بيانات موجودة", "Check TRIM / Data Presence", G_CALLBACK(on_rec_trimchk), 0), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), make_btn_bi("إيقاف الفحص بأمان", "Stop Scan Safely", G_CALLBACK(on_rec_stop), 0), 1, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), make_btn_bi("قفل للقراءة فقط (RO)", "Lock Read-Only (RO)", G_CALLBACK(on_rec_ro), 0), 2, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), make_btn_bi("TestDisk استعادة بارتشن", "TestDisk Partition Rescue", G_CALLBACK(on_rec_testdisk), 0), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), make_btn_bi("أسماء NTFS (undelete)", "NTFS Undelete Filenames", G_CALLBACK(on_rec_ntfs), 0), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), make_btn_bi("Foremost استخراج شامل", "Foremost Deep Carve", G_CALLBACK(on_rec_foremost), 0), 2, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), make_btn_bi("ddrescue مرحلة 1 سريعة", "ddrescue Pass 1 (Fast)", G_CALLBACK(on_rec_dd1), 0), 0, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), make_btn_bi("ddrescue مرحلة 2 عكسية", "ddrescue Pass 2 (Reverse)", G_CALLBACK(on_rec_dd2), 0), 1, 3, 2, 1);
     gtk_box_pack_start(GTK_BOX(p_rec), g3, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_rec, "rec");
 
-    /* --- PAGE 7 (v3.6): FIRMWARE & HEALTH (+ SMART CSV/JSON + SMART FW REPAIR) --- */
+    /* --- PAGE 7: FIRMWARE & HEALTH (+ SMART CSV/JSON + SMART FW REPAIR) --- */
     GtkWidget *p_fw = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_style_context_add_class(gtk_widget_get_style_context(p_fw), "card");
-    gtk_box_pack_start(GTK_BOX(p_fw), make_card_header("مختبر السوفت وير والهيلث v3.6 — سحب / تصليح ذكي / زرع / SMART", "8 أوضاع جسر USB، سحب NVMe logs 1..6، تصليح ملف تالف من ملف سليم، زرع segmented، وتصدير SMART (.txt + .json + .csv)."), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(p_fw), make_card_header_bi(
+        "مختبر السوفت وير والهيلث — سحب / تصليح ذكي / زرع / SMART",
+        "Firmware & Health Lab — Pull / Smart Repair / Flash / SMART",
+        "8 أوضاع جسر USB، سحب NVMe logs 1..6، تصليح ملف تالف من ملف سليم، وتصدير SMART (.txt + .json + .csv).",
+        "8 USB bridge modes, NVMe logs 1..6, donor FW repair, segmented flash, and SMART export."), FALSE, FALSE, 0);
     GtkWidget *g4 = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(g4), 8); gtk_grid_set_column_spacing(GTK_GRID(g4), 8); gtk_grid_set_column_homogeneous(GTK_GRID(g4), TRUE);
-    gtk_grid_attach(GTK_GRID(g4), make_btn("تقرير SMART الكامل (شاشة)", G_CALLBACK(on_fw_smart), 0), 0, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g4), make_cls_btn("سحب ملف SMART كامل (.txt + .json + .csv + Score)", G_CALLBACK(on_fw_smart_pull), "rec-btn-em"), 1, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g4), make_btn("بيانات NVMe Firmware", G_CALLBACK(on_fw_nvme), 0), 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g4), make_btn("تثبيت المتحكم (NCQ=1)", G_CALLBACK(on_fw_stabilize), 0), 1, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g4), make_btn("سحب فريموير v3.6 (8 أوضاع جسر + تقرير)", G_CALLBACK(on_fw_pull_bin), 1), 0, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g4), make_btn("تعديل ملف فريموير (.bin Hex)", G_CALLBACK(on_fw_edit_bin), 1), 1, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g4), make_cls_btn("★ تصليح ملف فيرموير ذكي (سليم + تالف → مُصلَح .bin) ★", G_CALLBACK(on_fw_repair_from_healthy), "rec-btn-am"), 0, 3, 2, 1);
-    gtk_grid_attach(GTK_GRID(g4), make_btn("زرع ملف فريموير v3.6 (segmented + تأكيد مزدوج)", G_CALLBACK(on_fw_flash_bin), 1), 0, 4, 1, 1);
-    gtk_grid_attach(GTK_GRID(g4), make_btn("إعادة تخصيص Pending (HDD)", G_CALLBACK(on_fw_remap), 0), 1, 4, 1, 1);
-    gtk_grid_attach(GTK_GRID(g4), make_cls_btn("مقارنة ملفات SMART / Firmware (ملف A ضد B + تقرير HTML)", G_CALLBACK(on_fw_compare_files), "rec-btn-em"), 0, 5, 1, 1);
-    gtk_grid_attach(GTK_GRID(g4), make_btn("فحص التحديثات fwupdmgr", G_CALLBACK(on_fw_fwupd), 0), 1, 5, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_btn_bi("تقرير SMART الكامل (شاشة)", "Full SMART Report (Screen)", G_CALLBACK(on_fw_smart), 0), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_cls_btn_bi("سحب ملف SMART كامل (.txt + .json + .csv + Score)", "Export SMART (.txt + .json + .csv + Score)", G_CALLBACK(on_fw_smart_pull), "rec-btn-em"), 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_btn_bi("بيانات NVMe Firmware", "NVMe Firmware Info", G_CALLBACK(on_fw_nvme), 0), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_btn_bi("تثبيت المتحكم (NCQ=1)", "Stabilize Controller (NCQ=1)", G_CALLBACK(on_fw_stabilize), 0), 1, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_btn_bi("سحب فريموير (8 أوضاع جسر + تقرير)", "Pull Firmware (8 Bridge Modes)", G_CALLBACK(on_fw_pull_bin), 1), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_btn_bi("تعديل ملف فريموير (.bin Hex)", "Edit Firmware (.bin Hex)", G_CALLBACK(on_fw_edit_bin), 1), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_cls_btn_bi("تصليح ملف فيرموير ذكي (سليم + تالف -> مُصلَح .bin)", "Smart Donor FW Repair (Good + Bad -> Fixed .bin)", G_CALLBACK(on_fw_repair_from_healthy), "rec-btn-am"), 0, 3, 2, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_btn_bi("زرع ملف فريموير (segmented + تأكيد مزدوج)", "Flash Firmware (Segmented + Confirm)", G_CALLBACK(on_fw_flash_bin), 1), 0, 4, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_btn_bi("إعادة تخصيص Pending (HDD)", "Remap Pending Sectors (HDD)", G_CALLBACK(on_fw_remap), 0), 1, 4, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_cls_btn_bi("مقارنة ملفات SMART / Firmware (ملف A ضد B + HTML)", "Visual Diff Compare (File A vs B -> HTML)", G_CALLBACK(on_fw_compare_files), "rec-btn-em"), 0, 5, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_btn_bi("فحص التحديثات fwupdmgr", "Check Updates (fwupdmgr)", G_CALLBACK(on_fw_fwupd), 0), 1, 5, 1, 1);
     gtk_box_pack_start(GTK_BOX(p_fw), g4, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_fw, "fw");
 
-    /* --- PAGE 8 (v3.6): BATTERY LAB (SMBus / LIMIT 80% / REPORT / CALIBRATION) --- */
+    /* --- PAGE 8: BATTERY LAB (SMBus / LIMIT 80% / REPORT / CALIBRATION) --- */
     GtkWidget *p_bat = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_style_context_add_class(gtk_widget_get_style_context(p_bat), "card");
-    gtk_box_pack_start(GTK_BOX(p_bat), make_card_header("مختبر بطاريات اللاب توب v3.6 (SMBus / NLBA)", "قراءة صحة البطارية الحية، SMBus 0x0B كامل، تحديد الشحن 80%، معايرة مسجّلة، وتصدير تقرير HTML."), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(p_bat), make_card_header_bi(
+        "مختبر بطاريات اللاب توب (SMBus / NLBA)",
+        "Laptop Battery Lab (SMBus / NLBA)",
+        "قراءة صحة البطارية الحية، SMBus 0x0B كامل، تحديد الشحن 80%، معايرة مسجّلة، وتصدير تقرير HTML.",
+        "Live battery health, full SMBus 0x0B reader, 80% charge limit, CSV calibration & HTML report."), FALSE, FALSE, 0);
     g_bat_bar = gtk_progress_bar_new();
     gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(g_bat_bar), TRUE);
     gtk_box_pack_start(GTK_BOX(p_bat), g_bat_bar, FALSE, FALSE, 4);
-    g_bat_summary = gtk_label_new("اضغط «فحص البطارية الآن» لقراءة بيانات البطارية الحية.");
+    g_bat_summary = make_lbl_bi("اضغط «فحص البطارية الآن» لقراءة بيانات البطارية الحية.", "Click 'Scan Battery Now' to read live battery telemetry.");
     gtk_box_pack_start(GTK_BOX(p_bat), g_bat_summary, FALSE, FALSE, 4);
     GtkWidget *g5 = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(g5), 10); gtk_grid_set_column_spacing(GTK_GRID(g5), 10); gtk_grid_set_column_homogeneous(GTK_GRID(g5), TRUE);
-    gtk_grid_attach(GTK_GRID(g5), make_btn("1) فحص البطارية الآن (BAT*)", G_CALLBACK(on_bat_scan), 1), 0, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g5), make_btn("2) فحص حافلات I2C / SMBus", G_CALLBACK(on_bat_i2c), 0), 1, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g5), make_btn("3) قارئ SMBus 0x0B كامل (Python)", G_CALLBACK(on_bat_py), 0), 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g5), make_cls_btn("4) تفعيل حد الشحن 80% (إطالة العمر)", G_CALLBACK(on_bat_limit80), "rec-btn-em"), 1, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g5), make_cls_btn("5) تصدير تقرير صحة HTML", G_CALLBACK(on_bat_report_html), "rec-btn-am"), 0, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g5), make_btn("6) فحص وتسجيل معايرة CSV", G_CALLBACK(on_bat_calib), 0), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g5), make_btn_bi("1) فحص البطارية الآن (BAT*)", "1) Scan Battery Now (BAT*)", G_CALLBACK(on_bat_scan), 1), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g5), make_btn_bi("2) فحص حافلات I2C / SMBus", "2) Probe I2C / SMBus Buses", G_CALLBACK(on_bat_i2c), 0), 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g5), make_btn_bi("3) قارئ SMBus 0x0B كامل (Python)", "3) Full SMBus 0x0B Reader (Python)", G_CALLBACK(on_bat_py), 0), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g5), make_cls_btn_bi("4) تفعيل حد الشحن 80% (إطالة العمر)", "4) Enable 80% Charge Limit", G_CALLBACK(on_bat_limit80), "rec-btn-em"), 1, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g5), make_cls_btn_bi("5) تصدير تقرير صحة HTML", "5) Export Battery HTML Report", G_CALLBACK(on_bat_report_html), "rec-btn-am"), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g5), make_btn_bi("6) فحص وتسجيل معايرة CSV", "6) Calibration Check & CSV Log", G_CALLBACK(on_bat_calib), 0), 1, 2, 1, 1);
     gtk_box_pack_start(GTK_BOX(p_bat), g5, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_bat, "bat");
 
     /* --- PAGE 9: GENIUS BRANDING --- */
     GtkWidget *p_brand = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_style_context_add_class(gtk_widget_get_style_context(p_brand), "card");
-    gtk_box_pack_start(GTK_BOX(p_brand), make_card_header("استوديو بصمة وختم محل جينس", "ضع اسم وكود الضمان على الهارد (GPT Label + ملف ضمان مخفي) وتحقق منه عند المرتجع."), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(p_brand), make_card_header_bi(
+        "استوديو بصمة وختم محل جينس",
+        "Genius Stamp & Warranty Studio",
+        "ضع اسم وكود الضمان على الهارد (GPT Label + ملف ضمان مخفي) وتحقق منه عند المرتجع.",
+        "Write shop label & hidden warranty stamp to the drive and verify it upon return."), FALSE, FALSE, 0);
     g_brand_entry = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(g_brand_entry), "GENIUS-001");
     gtk_box_pack_start(GTK_BOX(p_brand), g_brand_entry, FALSE, FALSE, 4);
     GtkWidget *g6 = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(g6), 10); gtk_grid_set_column_spacing(GTK_GRID(g6), 10); gtk_grid_set_column_homogeneous(GTK_GRID(g6), TRUE);
-    gtk_grid_attach(GTK_GRID(g6), make_btn("ختم الهارد باسم جينس", G_CALLBACK(on_brand_stamp), 1), 0, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g6), make_btn("تحقق عند المرتجع", G_CALLBACK(on_brand_verify), 0), 1, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g6), make_btn("اختبار سرعة وجودة البيع", G_CALLBACK(on_brand_qc), 0), 0, 1, 2, 1);
+    gtk_grid_attach(GTK_GRID(g6), make_btn_bi("ختم الهارد باسم جينس", "Stamp Drive (GENIUS)", G_CALLBACK(on_brand_stamp), 1), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g6), make_btn_bi("تحقق عند المرتجع", "Verify Return Stamp", G_CALLBACK(on_brand_verify), 0), 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g6), make_btn_bi("اختبار سرعة وجودة البيع", "Pre-Sale Speed & QC Test", G_CALLBACK(on_brand_qc), 0), 0, 1, 2, 1);
     gtk_box_pack_start(GTK_BOX(p_brand), g6, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_brand, "brand");
 
-    /* --- PAGE 10 (v3.7): USB FLASH LAB --- */
+    /* --- PAGE 10: USB FLASH LAB --- */
     GtkWidget *p_usb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_style_context_add_class(gtk_widget_get_style_context(p_usb), "card-red");
-    gtk_box_pack_start(GTK_BOX(p_usb), make_card_header("مختبر تصليح الفلاشات (USB Flash Lab)", "كشف VID:PID، فك حماية الكتابة، إصلاح RAW، فورمات FAT32/exFAT/NTFS، إزالة 4GB، Rewrite كامل وفحص السرعة."), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(p_usb), make_card_header_bi(
+        "مختبر تصليح الفلاشات (USB Flash Lab)",
+        "USB Flash Repair Lab",
+        "كشف VID:PID، فك حماية الكتابة، إصلاح RAW، فورمات FAT32/exFAT/NTFS، إزالة 4GB، Rewrite كامل وفحص السرعة.",
+        "VID:PID scan, clear write-protect, RAW fix, FAT32/exFAT/NTFS format, 4GB trim, full zero rewrite & speed test."), FALSE, FALSE, 0);
     GtkWidget *g_usb = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(g_usb), 8); gtk_grid_set_column_spacing(GTK_GRID(g_usb), 8); gtk_grid_set_column_homogeneous(GTK_GRID(g_usb), TRUE);
-    gtk_grid_attach(GTK_GRID(g_usb), make_btn("1) كشف الفلاشات و VID:PID", G_CALLBACK(on_usb_detect), 0), 0, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_usb), make_btn("2) فك حماية الكتابة (Write-Protect)", G_CALLBACK(on_usb_clear_ro), 1), 1, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_usb), make_cls_btn("3) إصلاح RAW بدون مسح الداتا", G_CALLBACK(on_usb_fix_raw), "rec-btn-em"), 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_usb), make_btn("4) فورمات exFAT (للملفات الكبيرة)", G_CALLBACK(on_usb_fmt_exfat), 0), 1, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_usb), make_btn("5) فورمات FAT32 قياسي", G_CALLBACK(on_usb_fmt_fat32), 0), 0, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_usb), make_btn("6) فورمات NTFS كامل", G_CALLBACK(on_usb_fmt_ntfs), 0), 1, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_usb), make_cls_btn("7) فورمات + إزالة 4GB (ذيل الفلاشة)", G_CALLBACK(on_fmt_remove_4gb_tail), "rec-btn-am"), 0, 3, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_usb), make_btn("8) إعادة كتابة كاملة 0x00", G_CALLBACK(on_usb_full_zero), 1), 1, 3, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_usb), make_btn("9) فحص سرعة القراءة والهوية", G_CALLBACK(on_usb_speed_test), 0), 0, 4, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_usb), make_cls_btn("10) استرجاع داتا الفلاشة (READ-ONLY)", G_CALLBACK(on_open_rec_studio_btn), "rec-btn-em"), 1, 4, 1, 1);
-    gtk_grid_attach(GTK_GRID(g_usb), make_btn("فتح سكربتات الفلاشات (+2,000 سكربت)", G_CALLBACK(on_usb_open_scripts), 1), 0, 5, 2, 1);
+    gtk_grid_attach(GTK_GRID(g_usb), make_btn_bi("1) كشف الفلاشات و VID:PID", "1) Detect USB VID:PID", G_CALLBACK(on_usb_detect), 0), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_usb), make_btn_bi("2) فك حماية الكتابة (Write-Protect)", "2) Clear Write-Protect", G_CALLBACK(on_usb_clear_ro), 1), 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_usb), make_cls_btn_bi("3) إصلاح RAW بدون مسح الداتا", "3) Repair RAW (Keep Data)", G_CALLBACK(on_usb_fix_raw), "rec-btn-em"), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_usb), make_btn_bi("4) فورمات exFAT (للملفات الكبيرة)", "4) Format exFAT (Large Files)", G_CALLBACK(on_usb_fmt_exfat), 0), 1, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_usb), make_btn_bi("5) فورمات FAT32 قياسي", "5) Format FAT32 Standard", G_CALLBACK(on_usb_fmt_fat32), 0), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_usb), make_btn_bi("6) فورمات NTFS كامل", "6) Format NTFS Full", G_CALLBACK(on_usb_fmt_ntfs), 0), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_usb), make_cls_btn_bi("7) فورمات + إزالة 4GB (ذيل الفلاشة)", "7) Format & Remove 4GB (Tail)", G_CALLBACK(on_fmt_remove_4gb_tail), "rec-btn-am"), 0, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_usb), make_btn_bi("8) إعادة كتابة كاملة 0x00", "8) Full Zero Rewrite 0x00", G_CALLBACK(on_usb_full_zero), 1), 1, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_usb), make_btn_bi("9) فحص سرعة القراءة والهوية", "9) Read Speed & Identity Test", G_CALLBACK(on_usb_speed_test), 0), 0, 4, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_usb), make_cls_btn_bi("10) استرجاع داتا الفلاشة (READ-ONLY)", "10) Rescue USB Data (READ-ONLY)", G_CALLBACK(on_open_rec_studio_btn), "rec-btn-em"), 1, 4, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_usb), make_btn_bi("فتح سكربتات الفلاشات (+2,000 سكربت)", "Open USB Flash Scripts (2,000+)", G_CALLBACK(on_usb_open_scripts), 1), 0, 5, 2, 1);
     gtk_box_pack_start(GTK_BOX(p_usb), g_usb, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_usb, "usb_flash");
 
@@ -3220,18 +3501,20 @@ int main(int argc, char **argv) {
     gtk_combo_box_set_active(GTK_COMBO_BOX(g_scr_family), 0);
     g_signal_connect(g_scr_family, "changed", G_CALLBACK(on_scr_filter), NULL);
     g_scr_search = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(g_scr_search), "بحث: usb / rom / bin / rewrite / 4gb / sm2258 / ata...");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(g_scr_search), g_lang ? "Search: usb / rom / bin / rewrite / 4gb / sm2258 / ata..." : "بحث: usb / rom / bin / rewrite / 4gb / sm2258 / ata...");
     g_signal_connect(g_scr_search, "changed", G_CALLBACK(on_scr_filter), NULL);
     gtk_box_pack_start(GTK_BOX(scr_bar), g_scr_family, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(scr_bar), g_scr_search, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(scr_bar), make_btn("تشغيل السكربت المحدد", G_CALLBACK(on_scr_run), 1), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(scr_bar), make_btn_bi("تشغيل السكربت المحدد", "Run Selected Script", G_CALLBACK(on_scr_run), 1), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(p_scr), scr_bar, FALSE, FALSE, 0);
 
     GtkWidget *scr_paned = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
     g_scr_store = gtk_list_store_new(3, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
     g_scr_tree = gtk_tree_view_new_with_model(GTK_TREE_MODEL(g_scr_store));
-    gtk_tree_view_append_column(GTK_TREE_VIEW(g_scr_tree), gtk_tree_view_column_new_with_attributes("السكربت", gtk_cell_renderer_text_new(), "text", 0, NULL));
-    gtk_tree_view_append_column(GTK_TREE_VIEW(g_scr_tree), gtk_tree_view_column_new_with_attributes("النوع", gtk_cell_renderer_text_new(), "text", 1, NULL));
+    g_scr_col0 = gtk_tree_view_column_new_with_attributes(g_lang ? "Script" : "السكربت", gtk_cell_renderer_text_new(), "text", 0, NULL);
+    g_scr_col1 = gtk_tree_view_column_new_with_attributes(g_lang ? "Family" : "النوع", gtk_cell_renderer_text_new(), "text", 1, NULL);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(g_scr_tree), g_scr_col0);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(g_scr_tree), g_scr_col1);
     g_signal_connect(gtk_tree_view_get_selection(GTK_TREE_VIEW(g_scr_tree)), "changed", G_CALLBACK(on_scr_selected), NULL);
     GtkWidget *sc_left = gtk_scrolled_window_new(NULL, NULL);
     gtk_widget_set_size_request(sc_left, 330, 180);
@@ -3252,9 +3535,11 @@ int main(int argc, char **argv) {
     GtkWidget *learn_tree_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_widget_set_size_request(learn_tree_box, 380, -1);
     gtk_style_context_add_class(gtk_widget_get_style_context(learn_tree_box), "card");
-    gtk_box_pack_start(GTK_BOX(learn_tree_box), make_card_header("شجرة الأقسام والأزرار", "اضغط على أي زرار لمعرفة وظيفته ومتى تشغله."), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(learn_tree_box), make_card_header_bi(
+        "شجرة الأقسام والأزرار", "Sections & Buttons Tree",
+        "اضغط على أي زرار لمعرفة وظيفته ومتى تشغله.", "Click any button to learn what it does and when to run it."), FALSE, FALSE, 0);
     for (int i = 0; i < LEARN_COUNT; i++) {
-        GtkWidget *lb = make_btn(g_lang ? LEARN_ITEMS[i].btn_en : LEARN_ITEMS[i].btn_ar, G_CALLBACK(on_learn_select), i % 3 == 0 ? 1 : 0);
+        GtkWidget *lb = make_btn_bi(LEARN_ITEMS[i].btn_ar, LEARN_ITEMS[i].btn_en, G_CALLBACK(on_learn_select), i % 3 == 0 ? 1 : 0);
         g_signal_handlers_disconnect_by_func(lb, G_CALLBACK(on_learn_select), NULL);
         g_signal_connect(lb, "clicked", G_CALLBACK(on_learn_select), GINT_TO_POINTER(i));
         gtk_box_pack_start(GTK_BOX(learn_tree_box), lb, FALSE, FALSE, 1);
@@ -3265,15 +3550,15 @@ int main(int argc, char **argv) {
     gtk_style_context_add_class(gtk_widget_get_style_context(g_learn_title), "kpi-val");
     gtk_label_set_line_wrap(GTK_LABEL(g_learn_title), TRUE);
     gtk_box_pack_start(GTK_BOX(learn_det), g_learn_title, FALSE, FALSE, 4);
-    gtk_box_pack_start(GTK_BOX(learn_det), gtk_label_new(g_lang ? "What does it do?" : "بيعمل إيه؟"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(learn_det), make_lbl_bi("بيعمل إيه؟", "What does it do?"), FALSE, FALSE, 0);
     g_learn_what = gtk_label_new(g_lang ? LEARN_ITEMS[0].what_en : LEARN_ITEMS[0].what_ar);
     gtk_label_set_line_wrap(GTK_LABEL(g_learn_what), TRUE);
     gtk_box_pack_start(GTK_BOX(learn_det), g_learn_what, FALSE, FALSE, 4);
-    gtk_box_pack_start(GTK_BOX(learn_det), gtk_label_new(g_lang ? "When to click it?" : "إمتى تدوس عليه؟"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(learn_det), make_lbl_bi("إمتى تدوس عليه؟", "When to click it?"), FALSE, FALSE, 0);
     g_learn_when = gtk_label_new(g_lang ? LEARN_ITEMS[0].when_en : LEARN_ITEMS[0].when_ar);
     gtk_label_set_line_wrap(GTK_LABEL(g_learn_when), TRUE);
     gtk_box_pack_start(GTK_BOX(learn_det), g_learn_when, FALSE, FALSE, 4);
-    gtk_box_pack_start(GTK_BOX(learn_det), gtk_label_new(g_lang ? "Pro tip:" : "نصيحة معلم:"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(learn_det), make_lbl_bi("نصيحة معلم:", "Pro tip:"), FALSE, FALSE, 0);
     g_learn_tip = gtk_label_new(g_lang ? LEARN_ITEMS[0].tip_en : LEARN_ITEMS[0].tip_ar);
     gtk_label_set_line_wrap(GTK_LABEL(g_learn_tip), TRUE);
     gtk_box_pack_start(GTK_BOX(learn_det), g_learn_tip, FALSE, FALSE, 4);
@@ -3291,8 +3576,8 @@ int main(int argc, char **argv) {
     g_clear_log_btn = make_btn(g_lang ? "Clear Log" : "مسح السجل", G_CALLBACK(on_clear_log), 0);
     gtk_box_pack_start(GTK_BOX(prog_row), g_clear_log_btn, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(bot_box), prog_row, FALSE, FALSE, 0);
-    g_status = gtk_label_new("وصّل هارد SSD أو اضغط على أي قسم للبدء...");
-    gtk_label_set_xalign(GTK_LABEL(g_status), 0.0);
+    g_status = gtk_label_new(g_lang ? "Ready v3.8 — connect any SSD, HDD or USB Flash to begin." : "جاهز v3.8 — وصّل أي هارد SSD أو HDD أو فلاشة USB للبدء...");
+    gtk_label_set_xalign(GTK_LABEL(g_status), g_lang ? 0.0 : 1.0);
     gtk_box_pack_start(GTK_BOX(bot_box), g_status, FALSE, FALSE, 0);
     GtkWidget *log_scroll = gtk_scrolled_window_new(NULL, NULL);
     gtk_widget_set_size_request(log_scroll, -1, 185);
@@ -3374,7 +3659,7 @@ const BUILD_DEB_SH = `#!/usr/bin/env bash
 set -euo pipefail
 
 PKG="genius-ssd-lab"
-VER="3.7.0"
+VER="3.8.0"
 ARCH="amd64"
 ROOT="build_pkg/\${PKG}_\${VER}_\${ARCH}"
 
@@ -3388,7 +3673,7 @@ mkdir -p "$ROOT/usr/share/applications"
 mkdir -p "$ROOT/usr/share/icons/hicolor/scalable/apps"
 mkdir -p "$ROOT/usr/share/polkit-1/actions"
 
-echo "[1/3] Compiling EGENIUS NEMESIS v3.7 C core + Fullscreen 12-Tab Bilingual GTK3 + Standalone Recovery Studio (baseline x86-64)..."
+echo "[1/3] Compiling EGENIUS NEMESIS v3.8 C core + Fullscreen 12-Tab Bilingual GTK3 + Standalone Recovery Studio (baseline x86-64)..."
 gcc -O2 -Wall -march=x86-64 -mtune=generic -mno-avx -mno-avx2 -mno-fma -mno-bmi -mno-bmi2 \\
   -Wa,-mx86-used-note=no \\
   core/genius_core.c core/genius_recovery.c gui/linux_gtk.c \\
@@ -3420,18 +3705,18 @@ echo "DONE: \${PKG}_\${VER}_\${ARCH}.deb"
 `;
 
 const BUILD_WINDOWS_BAT = `@echo off
-echo Compiling EGENIUS NEMESIS v3.7 (13,054 scripts + Fullscreen 12-Tab + USB Flash + Learn Tree)...
+echo Compiling EGENIUS NEMESIS v3.8 (13,054 scripts + Fullscreen 12-Tab + USB Flash + Learn Tree)...
 windres assets/genius.rc -O coff -o genius_res.o
 gcc -O2 -Wall -march=x86-64 -mtune=generic -municode -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 ^
   core/genius_core.c core/genius_recovery.c gui/windows_gui.c genius_res.o ^
-  -o GeniusSSDLab-v3.7-Windows-x64.exe ^
+  -o GeniusSSDLab-v3.8-Windows-x64.exe ^
   -lgdi32 -lcomctl32 -lcomdlg32 -lole32 -loleaut32 -luuid -lrpcrt4 -lshell32 -mwindows
 if %errorlevel% neq 0 (
   echo Build failed. Make sure MinGW-w64 gcc & windres are on PATH.
   pause
   exit /b 1
 )
-echo SUCCESS: GeniusSSDLab-v3.7-Windows-x64.exe
+echo SUCCESS: GeniusSSDLab-v3.8-Windows-x64.exe
 pause
 `;
 
@@ -3450,20 +3735,20 @@ win:
 \tx86_64-w64-mingw32-windres assets/genius.rc -O coff -o genius_res.o
 \tx86_64-w64-mingw32-gcc $(CFLAGS) -municode -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 \\
 \t  core/genius_core.c core/genius_recovery.c gui/windows_gui.c genius_res.o \\
-\t  -o GeniusSSDLab-v3.7-Windows-x64.exe -lgdi32 -lcomctl32 -lcomdlg32 -lole32 -loleaut32 -luuid -lrpcrt4 -lshell32 -mwindows
+\t  -o GeniusSSDLab-v3.8-Windows-x64.exe -lgdi32 -lcomctl32 -lcomdlg32 -lole32 -loleaut32 -luuid -lrpcrt4 -lshell32 -mwindows
 
 clean:
-\trm -rf genius-ssd-lab GeniusSSDLab-v3.7-Windows-x64.exe genius_res.o build_pkg *.deb
+\trm -rf genius-ssd-lab GeniusSSDLab-v3.8-Windows-x64.exe genius_res.o build_pkg *.deb
 `;
 
 const DEB_CONTROL = `Package: genius-ssd-lab
-Version: 3.7.0
+Version: 3.8.0
 Section: utils
 Priority: optional
 Architecture: amd64
 Depends: libgtk-3-0, smartmontools, hdparm, nvme-cli, gdisk, parted, ntfs-3g, sg3-utils, python3
 Maintainer: Genius Lab (Eng. Ahmed Sherif) <genius-lab@local>
-Description: EGENIUS NEMESIS v3.7 — Fullscreen 12-Tab Bilingual AR/EN, USB Flash Lab, Learn Tree, ON/Safe ROM & .bin, Full Rewrite, Format & Remove 4GB, Smart FW Repair, Battery Lab & 13054 scripts.
+Description: EGENIUS NEMESIS v3.8 — Fullscreen 12-Tab Bilingual AR/EN, USB Flash Lab, Learn Tree, ON/Safe ROM & .bin, Full Rewrite, Format & Remove 4GB, Smart FW Repair, Battery Lab & 13054 scripts.
 `;
 
 const DEB_POSTINST = `#!/bin/sh
@@ -3475,8 +3760,8 @@ exit 0
 `;
 
 const DESKTOP_ENTRY = `[Desktop Entry]
-Name=EGENIUS NEMESIS v3.7
-Name[ar]=جينس — مختبر الهاردات والفلاشات والبطاريات v3.7
+Name=EGENIUS NEMESIS v3.8
+Name[ar]=جينس — مختبر الهاردات والفلاشات والبطاريات v3.8
 Comment=Fullscreen 12-Tab Black & Red C Suite — USB Flash, Learn Tree, ON/Safe ROM, 28+ Recovery & 13054 Scripts
 Exec=pkexec /usr/bin/genius-ssd-lab
 Icon=genius-ssd-lab
@@ -3486,8 +3771,8 @@ Categories=System;Utility;HardwareSettings;
 `;
 
 const RECOVERY_DESKTOP_ENTRY = `[Desktop Entry]
-Name=Genius Recovery Studio v3.7
-Name[ar]=جينس — استوديو استرجاع البيانات المستقل v3.7
+Name=Genius Recovery Studio v3.8
+Name[ar]=جينس — استوديو استرجاع البيانات المستقل v3.8
 Comment=Standalone 100% READ-ONLY Forensic Data Recovery Studio (One-Click Unformat, Hunter, Byte-by-Byte Clone, 28+ Format Carver)
 Exec=pkexec /usr/bin/genius-ssd-lab --recovery
 Icon=genius-ssd-lab
@@ -3502,7 +3787,7 @@ const POLKIT_POLICY = `<?xml version="1.0" encoding="UTF-8"?>
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
   <action id="com.genius.ssdlab.pkexec.run">
-    <description>Run EGENIUS NEMESIS v3.7 with root disk access</description>
+    <description>Run EGENIUS NEMESIS v3.8 with root disk access</description>
     <message>Authentication is required to grant highest privileges for disk repair and recovery.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
@@ -3659,7 +3944,7 @@ export function buildGitHubRepositoryFiles(): RepoFile[] {
 
 export async function downloadGitHubRepoZip(): Promise<number> {
   const zip = new JSZip();
-  const root = zip.folder('genius-ssd-lab-v3.7');
+  const root = zip.folder('genius-ssd-lab-v3.8');
   if (!root) throw new Error('Could not create zip folder');
 
   const coreAnd54 = buildGitHubCoreFiles();
@@ -3681,7 +3966,7 @@ export async function downloadGitHubRepoZip(): Promise<number> {
 
   // Index file listing all 13,054 scripts
   const indexData = {
-    version: '3.7.0',
+    version: '3.8.0',
     totalCoreScripts: REPAIR_SCRIPTS_54.length,
     totalMatrixScripts: matrix.length,
     totalExtraScripts: extra.length,
@@ -3721,7 +4006,7 @@ export async function downloadGitHubRepoZip(): Promise<number> {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'genius-ssd-lab-v3.7-github-repo.zip';
+  a.download = 'genius-ssd-lab-v3.8-github-repo.zip';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

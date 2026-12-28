@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PKG="genius-ssd-lab"
-VER="3.7.0"
+VER="3.8.0"
 ARCH="amd64"
 ROOT="build_pkg/${PKG}_${VER}_${ARCH}"
 
@@ -16,7 +16,7 @@ mkdir -p "$ROOT/usr/share/applications"
 mkdir -p "$ROOT/usr/share/icons/hicolor/scalable/apps"
 mkdir -p "$ROOT/usr/share/polkit-1/actions"
 
-echo "[1/3] Compiling EGENIUS NEMESIS v3.7 C core + Fullscreen 12-Tab Bilingual GTK3 + Standalone Recovery Studio (baseline x86-64)..."
+echo "[1/3] Compiling EGENIUS NEMESIS v3.8 C core + Fullscreen 12-Tab Bilingual GTK3 + Standalone Recovery Studio (baseline x86-64)..."
 gcc -O2 -Wall -march=x86-64 -mtune=generic -mno-avx -mno-avx2 -mno-fma -mno-bmi -mno-bmi2 \
   -Wa,-mx86-used-note=no \
   core/genius_core.c core/genius_recovery.c gui/linux_gtk.c \

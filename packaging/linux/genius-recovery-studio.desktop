@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=Genius Recovery Studio v3.7
-Name[ar]=جينس — استوديو استرجاع البيانات المستقل v3.7
+Name=Genius Recovery Studio v3.8
+Name[ar]=جينس — استوديو استرجاع البيانات المستقل v3.8
 Comment=Standalone 100% READ-ONLY Forensic Data Recovery Studio (One-Click Unformat, Hunter, Byte-by-Byte Clone, 28+ Format Carver)
 Exec=pkexec /usr/bin/genius-ssd-lab --recovery
 Icon=genius-ssd-lab

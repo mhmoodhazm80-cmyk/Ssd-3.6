@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=EGENIUS NEMESIS v3.7
-Name[ar]=جينس — مختبر الهاردات والفلاشات والبطاريات v3.7
+Name=EGENIUS NEMESIS v3.8
+Name[ar]=جينس — مختبر الهاردات والفلاشات والبطاريات v3.8
 Comment=Fullscreen 12-Tab Black & Red C Suite — USB Flash, Learn Tree, ON/Safe ROM, 28+ Recovery & 13054 Scripts
 Exec=pkexec /usr/bin/genius-ssd-lab
 Icon=genius-ssd-lab

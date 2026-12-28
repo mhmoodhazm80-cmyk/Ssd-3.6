@@ -516,6 +516,46 @@ echo "AUTO-REPAIR COMPLETED FOR $DEV (${family.shortLabel})!"`;
           </div>
         </div>
       </section>
+
+      {/* SanDisk / SSD Amnesia (Forgets Partition After Unplug/Replug) Persistence Test */}
+      <section className="rounded-xl border border-amber-500/40 bg-white dark:bg-[#101015] p-5 space-y-4">
+        <div className="space-y-1">
+          <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">
+            اختبار نسيان التقسيم (SanDisk / SSD Amnesia — Persistence Test)
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
+            لو الهارد بيتقسم ويشتغل وبعدين تشيله وتركبه تاني يرجع كأنه ما اتقسمش، ده غالباً قفل{' '}
+            <strong>FTL Read-Only / تآكل NAND (EOL)</strong> أو تلف فيرموير بيخلي الكتابة تروح في الكاش وتتمسح عند فصل الكهرباء.
+            اعمل الخطوة 1، افصل الهارد 5 ثوانٍ وركبه تاني، وبعدين نفذ الخطوة 2 للتأكد!
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-emerald-500">
+              1) اكتب بصمة قبل الفصل (Write Marker + Flush Cache)
+            </div>
+            <CodeBlock
+              code={`# Windows PowerShell (Admin — replace E with target drive letter!):\n$tok = "GENIUS_$(Get-Date -Format yyyyMMdd_HHmmss)"\n$tok | Set-Content "$HOME\\genius_persist.txt" -Encoding ASCII\n$tok | Set-Content "E:\\GENIUS_PERSIST_TEST.txt" -Encoding ASCII -Force\nWrite-VolumeCache -DriveLetter E -EA SilentlyContinue\nWrite-Host "SAVED $tok -> UNPLUG 5 SEC & REPLUG NOW!"\n\n# Linux (Root):\nTOK="GENIUS_$(date +%Y%m%d_%H%M%S)"; echo "$TOK" > ~/.genius_persist_token\nsudo mkdir -p /mnt/gp && sudo mount "${devicePath}1" /mnt/gp\necho "$TOK" | sudo tee /mnt/gp/GENIUS_PERSIST_TEST.txt >/dev/null && sync && sudo umount /mnt/gp`}
+              title="persist_test_1_write"
+              language="bash"
+              maxHeightClass="max-h-56"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-amber-500">
+              2) افحص بعد إعادة التركيب (Verify Survived Power Loss)
+            </div>
+            <CodeBlock
+              code={`# Windows PowerShell (replace E with target drive letter!):\n$exp = (Get-Content "$HOME\\genius_persist.txt").Trim()\n$got = if (Test-Path "E:\\GENIUS_PERSIST_TEST.txt") { (Get-Content "E:\\GENIUS_PERSIST_TEST.txt").Trim() } else { "" }\nif ($got -eq $exp) { "PASS: Drive saves writes to NAND!" } else { "FAULT: AMNESIA / FTL Read-Only or NAND EOL! Check SMART Wear, try direct SATA, Sanitize, or replace drive." }\n\n# Linux (Root):\nTOK=$(cat ~/.genius_persist_token)\nsudo mkdir -p /mnt/gp && sudo mount -o ro "${devicePath}1" /mnt/gp 2>/dev/null\nGOT=$(cat /mnt/gp/GENIUS_PERSIST_TEST.txt 2>/dev/null || echo ""); sudo umount /mnt/gp 2>/dev/null\n[ "$GOT" = "$TOK" ] && echo "PASS: Survived replug!" || echo "FAULT: AMNESIA (FTL Read-Only / NAND EOL)!"`}
+              title="persist_test_2_check"
+              language="bash"
+              maxHeightClass="max-h-56"
+            />
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

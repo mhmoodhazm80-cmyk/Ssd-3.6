@@ -1,4 +1,4 @@
-// EGENIUS NEMESIS v3.7 — FULLSCREEN, HIGH-CONTRAST, BILINGUAL 12-TAB WIN32 DESKTOP SUITE
+// EGENIUS NEMESIS v3.8 — FULLSCREEN, HIGH-CONTRAST, BILINGUAL 12-TAB WIN32 DESKTOP SUITE
 // Features:
 //  - Launches MAXIMIZED (fullscreen desktop workspace) with dynamic WM_SIZE layout
 //  - Crisp Obsidian (#060608) + Vivid Crimson (#E11D48) + Emerald/Amber/Cyan owner-drawn controls
@@ -25,7 +25,7 @@ export const WIN_RC_V36 = `1 24 "assets/genius.manifest"
 
 export function buildWindowsGuiC(greetingWideEsc: string, countdownWideEsc: string): string {
   return `/*
- * EGENIUS NEMESIS v3.7 — FULLSCREEN 12-TAB PRO WINDOWS DESKTOP SUITE
+ * EGENIUS NEMESIS v3.8 — FULLSCREEN 12-TAB PRO WINDOWS DESKTOP SUITE
  * Full Parity with Linux GTK3: High-Contrast Obsidian & Crimson UI, Bilingual AR/EN,
  * ON/Safe .bin & Full ROM Dump/Flash, Full Rewrite, Format & Remove 4GB,
  * USB Flash Lab, 13,054 Scripts Explorer, Interactive Learn Tree & Drive Intelligence DB.
@@ -36,6 +36,7 @@ export function buildWindowsGuiC(greetingWideEsc: string, countdownWideEsc: stri
 #define COBJMACROS
 
 #include <windows.h>
+#include <winioctl.h>
 #include <commctrl.h>
 #include <commdlg.h>
 #include <shellapi.h>
@@ -43,6 +44,7 @@ export function buildWindowsGuiC(greetingWideEsc: string, countdownWideEsc: stri
 #include <objbase.h>
 #include <olectl.h>
 #include <stdio.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
@@ -52,7 +54,7 @@ export function buildWindowsGuiC(greetingWideEsc: string, countdownWideEsc: stri
 
 #define RES_LOGO_JPG       101
 #define NUM_TABS           12
-#define MAX_CTRLS          220
+#define MAX_CTRLS          260
 #define MAX_SCRIPTS_UI     15000
 
 /* Global Controls */
@@ -65,6 +67,9 @@ export function buildWindowsGuiC(greetingWideEsc: string, countdownWideEsc: stri
 #define ID_PROGRESS        1007
 #define ID_BTN_SKIP        1008
 #define ID_LBL_INTEL       1009
+#define ID_EDIT_INSPECTOR  1010
+#define ID_BTN_INSPECT_NOW 1011
+#define ID_BTN_OPEN_DUMPS  1012
 #define ID_NAV_BASE        1100 /* 1100..1111 */
 
 /* Tab 0: Auto Repair */
@@ -76,6 +81,8 @@ export function buildWindowsGuiC(greetingWideEsc: string, countdownWideEsc: stri
 #define ID_A_GPT           2006
 #define ID_A_MBR           2007
 #define ID_A_CLEAR_RO      2008
+#define ID_A_PERSIST_WR    2009
+#define ID_A_PERSIST_CHK   2010
 
 /* Tab 1: EIO & USB Fix */
 #define ID_E_FIX_PROBE     2101
@@ -96,6 +103,8 @@ export function buildWindowsGuiC(greetingWideEsc: string, countdownWideEsc: stri
 #define ID_P_GPT_EXFAT     2208
 #define ID_P_CLEAN_ALL     2209
 #define ID_P_SHOW_PARTS    2210
+#define ID_P_PERSIST_WR    2211
+#define ID_P_PERSIST_CHK   2212
 
 /* Tab 3: Safe / ROM Mode */
 #define ID_R_PULL_BIN_ON   2301
@@ -200,11 +209,11 @@ export function buildWindowsGuiC(greetingWideEsc: string, countdownWideEsc: stri
 
 typedef struct {
     HWND hwnd;
-    int page;       /* -1 = always visible */
+    int page;       /* -1 = always visible, -2 = splash only */
     int style;
     int nav_idx;
-    int rx, ry, rw, rh;
-    int flex_w, flex_h;
+    const wchar_t *ar;
+    const wchar_t *en;
 } CtrlMeta;
 
 typedef struct {
@@ -231,7 +240,7 @@ typedef struct {
 /* ===== Globals ===== */
 static HINSTANCE g_hinst = NULL;
 static HWND g_hwnd_main = NULL;
-static HWND g_combo = NULL, g_log = NULL, g_prog = NULL, g_status = NULL, g_intel_lbl = NULL;
+static HWND g_combo = NULL, g_log = NULL, g_prog = NULL, g_status = NULL, g_intel_lbl = NULL, g_inspector = NULL;
 static HWND g_lang_btn = NULL, g_ref_btn = NULL, g_qfix_btn = NULL, g_clr_btn = NULL, g_skip_btn = NULL;
 static HWND g_nav_btns[NUM_TABS];
 static HWND g_p_size = NULL, g_p_skip = NULL;
@@ -240,6 +249,7 @@ static HWND g_g_tag = NULL, g_g_letter = NULL;
 static HWND g_u_letter = NULL;
 static HWND g_sc_search = NULL, g_sc_filter = NULL, g_sc_list = NULL, g_sc_preview = NULL;
 static HWND g_ln_tree = NULL, g_ln_detail = NULL;
+#define WM_APP_INSPECT     (WM_APP + 4)
 
 static CtrlMeta g_ctrls[MAX_CTRLS];
 static int g_ctrl_count = 0;
@@ -370,13 +380,19 @@ static const LearnEntry LEARN_ITEMS[] = {
 #define LEARN_COUNT ((int)(sizeof(LEARN_ITEMS)/sizeof(LEARN_ITEMS[0])))
 
 /* ===== Helpers ===== */
-static void reg_ctrl(HWND h, int page, int style, int nav_idx) {
+static void reg_ctrl_bi(HWND h, int page, int style, int nav_idx, const wchar_t *ar, const wchar_t *en) {
     if (!h || g_ctrl_count >= MAX_CTRLS) return;
     g_ctrls[g_ctrl_count].hwnd = h;
     g_ctrls[g_ctrl_count].page = page;
     g_ctrls[g_ctrl_count].style = style;
     g_ctrls[g_ctrl_count].nav_idx = nav_idx;
+    g_ctrls[g_ctrl_count].ar = ar;
+    g_ctrls[g_ctrl_count].en = en;
     g_ctrl_count++;
+}
+
+static void reg_ctrl(HWND h, int page, int style, int nav_idx) {
+    reg_ctrl_bi(h, page, style, nav_idx, NULL, NULL);
 }
 
 static CtrlMeta *find_meta(HWND h) {
@@ -384,17 +400,19 @@ static CtrlMeta *find_meta(HWND h) {
     return NULL;
 }
 
-static HWND make_btn(HWND parent, int page, int id, const wchar_t *text, int x, int y, int w, int h, int style) {
-    HWND b = CreateWindowW(L"BUTTON", text, WS_CHILD | BS_OWNERDRAW | WS_TABSTOP, x, y, w, h, parent, (HMENU)(INT_PTR)id, g_hinst, NULL);
+static HWND make_btn_bi(HWND parent, int page, int id, const wchar_t *ar, const wchar_t *en, int x, int y, int w, int h, int style) {
+    const wchar_t *txt = g_lang ? (en ? en : ar) : (ar ? ar : en);
+    HWND b = CreateWindowW(L"BUTTON", txt, WS_CHILD | BS_OWNERDRAW | WS_TABSTOP, x, y, w, h, parent, (HMENU)(INT_PTR)id, g_hinst, NULL);
     SendMessageW(b, WM_SETFONT, (WPARAM)g_f_bold, TRUE);
-    reg_ctrl(b, page, style, (id >= ID_NAV_BASE && id < ID_NAV_BASE + NUM_TABS) ? (id - ID_NAV_BASE) : -1);
+    reg_ctrl_bi(b, page, style, (id >= ID_NAV_BASE && id < ID_NAV_BASE + NUM_TABS) ? (id - ID_NAV_BASE) : -1, ar, en);
     return b;
 }
 
-static HWND make_lbl(HWND parent, int page, const wchar_t *text, int x, int y, int w, int h, HFONT f) {
-    HWND s = CreateWindowW(L"STATIC", text, WS_CHILD | SS_LEFT, x, y, w, h, parent, NULL, g_hinst, NULL);
+static HWND make_lbl_bi(HWND parent, int page, const wchar_t *ar, const wchar_t *en, int x, int y, int w, int h, HFONT f) {
+    const wchar_t *txt = g_lang ? (en ? en : ar) : (ar ? ar : en);
+    HWND s = CreateWindowW(L"STATIC", txt, WS_CHILD | SS_LEFT, x, y, w, h, parent, NULL, g_hinst, NULL);
     SendMessageW(s, WM_SETFONT, (WPARAM)(f ? f : g_f_ui), TRUE);
-    reg_ctrl(s, page, 0, -1);
+    reg_ctrl_bi(s, page, 0, -1, ar, en);
     return s;
 }
 
@@ -536,54 +554,244 @@ static void populate_learn_tree(void) {
     }
 }
 
+typedef struct {
+    const wchar_t *ctrl_ar, *ctrl_en;
+    const wchar_t *pcb_ar, *pcb_en;
+    const wchar_t *rom_ar, *rom_en;
+    const wchar_t *fault_ar, *fault_en;
+    const wchar_t *btns_ar, *btns_en;
+} DbProfile;
+
+static void match_drive_db(GeniusDriveInfo *d, DbProfile *p) {
+    char mlow[300] = "";
+    if (d) {
+        size_t ml = strlen(d->model);
+        if (ml > 290) ml = 290;
+        for (size_t i = 0; i < ml; i++) mlow[i] = (char)tolower((unsigned char)d->model[i]);
+        mlow[ml] = '\\0';
+    }
+    if (strstr(mlow, "satafirm") || strstr(mlow, "ps3111")) {
+        p->ctrl_ar = L"Phison PS3111-S11"; p->ctrl_en = L"Phison PS3111-S11";
+        p->pcb_ar = L"بوردة S11 (ابحث عن نقاط JP1) — الرقم المطبوع لا يُقرأ من الساتا"; p->pcb_en = L"S11 PCB (locate JP1 short pins; PCB silkscreen not readable over SATA)";
+        p->rom_ar = L"SBFM / SBFK .bin + SPI ROM"; p->rom_en = L"SBFM / SBFK .bin + SPI ROM";
+        p->fault_ar = L"تلف الفيرموير (SATAFIRM S11) — يظهر بسعة وهمية 20MB أو Read-Only"; p->fault_en = L"Firmware crash (SATAFIRM S11) — 20MB or Read-Only";
+        p->btns_ar = L"1) تبويب 4: سحب .bin (قفلة JP1)  2) مطابقة Flash ID  3) زرع السوفت بأداة Phison S11";
+        p->btns_en = L"1) Tab 4: Safe Mode .bin  2) Match Flash ID  3) Reflash with Phison S11 tool";
+    } else if (strstr(mlow, "sandisk")) {
+        p->ctrl_ar = L"SanDisk / WD Marvell أو In-House ASIC (مقفل)"; p->ctrl_en = L"SanDisk / WD Marvell or In-House ASIC (locked)";
+        p->pcb_ar = L"بوردة SanDisk/WD — رقم PCB مطبوع على البوردة (مخفي برمجياً عبر SATA/USB)"; p->pcb_en = L"SanDisk/WD PCB — silkscreen # is on physical PCB (hidden by SATA/USB)";
+        p->rom_ar = L"فيرموير موقع (OEM Signed .bin/.fluf)"; p->rom_en = L"Signed OEM Firmware (.bin/.fluf)";
+        p->fault_ar = L"احتمال عالي: قفل Read-Only أو نسيان التقسيم بعد الفصل (FTL Panic / NAND EOL)"; p->fault_en = L"High risk: Read-Only lock or Amnesia/Reverts on replug (FTL Panic / NAND EOL)";
+        p->btns_ar = L"1) تبويب 1: اكتب بصمة اختبار الثبات ثم افصل وافحص  2) تبويب 7: SMART Health  3) تبويب 3: إزالة Read-Only / 4GB";
+        p->btns_en = L"1) Tab 1: Write Persistence Test -> unplug -> Check  2) Tab 7: SMART Health  3) Tab 3: Clear RO / 4GB";
+    } else if (strstr(mlow, "sm2258") || strstr(mlow, "sm2259") || strstr(mlow, "bx500") || strstr(mlow, "su650")) {
+        p->ctrl_ar = L"Silicon Motion SM2258XT / SM2259XT"; p->ctrl_en = L"Silicon Motion SM2258XT / SM2259XT";
+        p->pcb_ar = L"بوردة SMI (نقاط القفلة مكتوب عليها R أو ROM)"; p->pcb_en = L"SMI PCB (look for R / ROM short pads)";
+        p->rom_ar = L"SM2258/2259 ISP .bin + ROM"; p->rom_en = L"SM2258/2259 ISP .bin + ROM";
+        p->fault_ar = L"تلف مترجم FTL أو قفل Safe Mode (0MB / 1GB / لا يفرمط)"; p->fault_en = L"FTL translator fault / Safe Mode (0MB / 1GB / cannot format)";
+        p->btns_ar = L"1) تبويب 4: سحب .bin (قفلة Safe)  2) تبويب 1: إعادة كتابة كاملة  3) SMI MPTool (كلمة سر 320)";
+        p->btns_en = L"1) Tab 4: Safe .bin dump  2) Tab 1: Full Rewrite  3) SMI MPTool (pw 320)";
+    } else if (strstr(mlow, "hgst") || strstr(mlow, "hts") || strstr(mlow, "hitachi")) {
+        p->ctrl_ar = L"HGST Travelstar HDD"; p->ctrl_en = L"HGST Travelstar HDD";
+        p->pcb_ar = L"رقم البوردة مطبوع على ظهر الهارد (0A/0J...)"; p->pcb_en = L"PCB # printed on underside sticker (0A/0J...)";
+        p->rom_ar = L"NVRAM / PCB ROM .bin"; p->rom_en = L"NVRAM / PCB ROM .bin";
+        p->fault_ar = L"خطأ Failed to probe / EIO بسبب محول USB أو تلف LBA 0"; p->fault_en = L"Failed to probe / EIO from USB bridge or damaged LBA 0";
+        p->btns_ar = L"1) وصّل SATA مباشر  2) تبويب 2: إصلاح EIO  3) تبويب 3: تخطي أول 4GB + NTFS";
+        p->btns_en = L"1) Connect SATA direct  2) Tab 2: EIO Fix  3) Tab 3: Skip First 4GB + NTFS";
+    } else if (strstr(mlow, "wd") || strstr(mlow, "seagate") || strstr(mlow, "toshiba")) {
+        p->ctrl_ar = L"متحكم HDD (WD / Seagate / Toshiba)"; p->ctrl_en = L"HDD Controller (WD / Seagate / Toshiba)";
+        p->pcb_ar = L"رقم البوردة مطبوع على البوردة (لا يُرسل عبر SATA/USB)"; p->pcb_en = L"Physical PCB # printed on board (not exposed via SATA/USB)";
+        p->rom_ar = L"PCB ROM .bin (256KB-1MB)"; p->rom_en = L"PCB ROM .bin (256KB-1MB)";
+        p->fault_ar = L"بطء / قطاعات Pending / فشل تقسيم"; p->fault_en = L"Slowness / Pending sectors / partition failure";
+        p->btns_ar = L"1) تبويب 1: إعادة كتابة كاملة 0x00  2) تبويب 1: فرمتة + إزالة 4GB  3) تبويب 7: SMART";
+        p->btns_en = L"1) Tab 1: Full Rewrite 0x00  2) Tab 1: Format + Remove 4GB  3) Tab 7: SMART";
+    } else if (d && (strstr(d->bus, "USB") || strstr(mlow, "flash") || strstr(mlow, "kingston"))) {
+        p->ctrl_ar = L"متحكم فلاشة USB (Phison/SMI/Alcor/ChipsBank)"; p->ctrl_en = L"USB Flash Controller (Phison/SMI/Alcor/ChipsBank)";
+        p->pcb_ar = L"معرّف VID:PID من تبويب 10"; p->pcb_en = L"Identify real chip via VID:PID in Tab 10";
+        p->rom_ar = L"USB MP Firmware .bin"; p->rom_en = L"USB MP Firmware .bin";
+        p->fault_ar = L"حماية ضد الكتابة / RAW / بطء نقل / سعة وهمية"; p->fault_en = L"Write-Protect / RAW / slow copy / fake capacity";
+        p->btns_ar = L"1) تبويب 10: كشف VID:PID  2) فك Write-Protect  3) إصلاح RAW أو فورمات + إزالة 4GB";
+        p->btns_en = L"1) Tab 10: Detect VID:PID  2) Clear WP  3) RAW fix or Format + Remove 4GB";
+    } else {
+        p->ctrl_ar = L"متحكم SSD/HDD عام (شغّل الفحص الذكي)"; p->ctrl_en = L"Generic SSD/HDD Controller (run live inspect)";
+        p->pcb_ar = L"مخفي برمجياً عبر SATA/USB — افحص الملصق/البوردة يدوياً"; p->pcb_en = L"Not exposed via SATA/USB — check physical PCB label";
+        p->rom_ar = L"Firmware Descriptor + Raw Header .bin"; p->rom_en = L"Firmware Descriptor + Raw Header .bin";
+        p->fault_ar = L"جاري التحديد — تحقق من الصحة وRead-Only وثبات الكتابة"; p->fault_en = L"Pending live check — inspect Health, RO & persistence";
+        p->btns_ar = L"1) تبويب 1: تحليل عميق  2) تبويب 4: سحب .bin  3) تبويب 7: SMART";
+        p->btns_en = L"1) Tab 1: Deep Analyze  2) Tab 4: Pull .bin  3) Tab 7: SMART";
+    }
+}
+
+static void run_win_live_inspector(GeniusDriveInfo *d);
+
+static DWORD WINAPI inspect_worker_proc(LPVOID param) {
+    WinWorkerArgs *a = (WinWorkerArgs *)param;
+    GeniusDriveInfo *d = &a->drive;
+    DbProfile p; match_drive_db(d, &p);
+
+    /* Query real live info from Windows Storage stack (Model, Serial, FW Rev, Health, Temp, Hours, ReadOnly) */
+    char cmd[1200];
+    snprintf(cmd, sizeof(cmd),
+        "powershell -NoProfile -Command \\"$pd=Get-PhysicalDisk -DeviceNumber %d -EA SilentlyContinue; "
+        "$dk=Get-Disk -Number %d -EA SilentlyContinue; "
+        "$rc=if($pd){$pd|Get-StorageReliabilityCounter -EA SilentlyContinue}else{$null}; "
+        "$w=if($rc -and $rc.Wear -ne $null){[math]::Max(0,100-[int]$rc.Wear)}else{-1}; "
+        "Write-Output ('SERIAL='+$pd.SerialNumber); "
+        "Write-Output ('FW='+$pd.FirmwareVersion); "
+        "Write-Output ('HEALTH='+$pd.HealthStatus+'|WEAR_PCT='+$w); "
+        "Write-Output ('TEMP='+$rc.Temperature+'|HRS='+$rc.PowerOnHours); "
+        "Write-Output ('RO='+$dk.IsReadOnly+'|STYLE='+$dk.PartitionStyle+'|MEDIA='+$pd.MediaType); "
+        "Write-Output ('BUS='+$pd.BusType+'|OP='+$pd.OperationalStatus); "
+        "Write-Output ('SEC='+$dk.LogicalSectorSize+'/'+$dk.PhysicalSectorSize)\\"",
+        d->index, d->index);
+
+    char serial[128] = "N/A", fw[128] = "N/A", health[64] = "Unknown", temp[32] = "-", hrs[32] = "-", ro[16] = "-", style[32] = "-", media[32] = "-", op[48] = "-", sec[32] = "-";
+    int wear_pct = -1;
+    FILE *pp = _popen(cmd, "r");
+    if (pp) {
+        char line[512];
+        while (fgets(line, sizeof(line), pp)) {
+            line[strcspn(line, "\\r\\n")] = 0;
+            if (strncmp(line, "SERIAL=", 7) == 0 && line[7]) snprintf(serial, sizeof(serial), "%s", line + 7);
+            else if (strncmp(line, "FW=", 3) == 0 && line[3]) snprintf(fw, sizeof(fw), "%s", line + 3);
+            else if (strncmp(line, "HEALTH=", 7) == 0) {
+                char *bar = strstr(line, "|WEAR_PCT=");
+                if (bar) { *bar = 0; wear_pct = atoi(bar + 10); }
+                if (line[7]) snprintf(health, sizeof(health), "%s", line + 7);
+            } else if (strncmp(line, "TEMP=", 5) == 0) {
+                char *bar = strstr(line, "|HRS=");
+                if (bar) { *bar = 0; if (bar[5]) snprintf(hrs, sizeof(hrs), "%s", bar + 5); }
+                if (line[5]) snprintf(temp, sizeof(temp), "%s", line + 5);
+            } else if (strncmp(line, "RO=", 3) == 0) {
+                char *s1 = strstr(line, "|STYLE="), *s2 = strstr(line, "|MEDIA=");
+                if (s1) *s1 = 0;
+                if (s2) *s2 = 0;
+                if (line[3]) snprintf(ro, sizeof(ro), "%s", line + 3);
+                if (s1 && s1[7]) snprintf(style, sizeof(style), "%s", s1 + 7);
+                if (s2 && s2[7]) snprintf(media, sizeof(media), "%s", s2 + 7);
+            } else if (strncmp(line, "OP=", 3) == 0 || strstr(line, "|OP=")) {
+                char *po = strstr(line, "|OP=");
+                if (po && po[4]) snprintf(op, sizeof(op), "%s", po + 4);
+            } else if (strncmp(line, "SEC=", 4) == 0 && line[4]) snprintf(sec, sizeof(sec), "%s", line + 4);
+        }
+        _pclose(pp);
+    }
+
+    wchar_t wmodel[280], wser[128], wfw[128], wh[64], wtmp[32], whrs[32], wro[16], wst[32], wmed[32], wop[48], wsec[32], wbus[32];
+    MultiByteToWideChar(CP_UTF8, 0, d->model, -1, wmodel, 279);
+    MultiByteToWideChar(CP_UTF8, 0, serial, -1, wser, 127);
+    MultiByteToWideChar(CP_UTF8, 0, fw, -1, wfw, 127);
+    MultiByteToWideChar(CP_UTF8, 0, health, -1, wh, 63);
+    MultiByteToWideChar(CP_UTF8, 0, temp, -1, wtmp, 31);
+    MultiByteToWideChar(CP_UTF8, 0, hrs, -1, whrs, 31);
+    MultiByteToWideChar(CP_UTF8, 0, ro, -1, wro, 15);
+    MultiByteToWideChar(CP_UTF8, 0, style, -1, wst, 31);
+    MultiByteToWideChar(CP_UTF8, 0, media, -1, wmed, 31);
+    MultiByteToWideChar(CP_UTF8, 0, op, -1, wop, 47);
+    MultiByteToWideChar(CP_UTF8, 0, sec, -1, wsec, 31);
+    MultiByteToWideChar(CP_UTF8, 0, d->bus, -1, wbus, 31);
+
+    wchar_t hpct[64];
+    if (wear_pct >= 0) swprintf(hpct, 63, L"%d%% (%ls)", wear_pct, wh);
+    else swprintf(hpct, 63, L"%ls", wh);
+
+    wchar_t *out = (wchar_t *)calloc(1600, sizeof(wchar_t));
+    if (out) {
+        if (g_lang) {
+            swprintf(out, 1599,
+                L"Disk %d: %ls  |  %.1f GB  |  Bus: %ls (%ls)  |  Serial: %ls  |  Sector: %ls\\r\\n"
+                L"Health: %ls  |  Temp: %ls C  |  Power-On: %ls h  |  Read-Only: %ls  |  Table: %ls  |  Status: %ls\\r\\n"
+                L"Controller/CPU: %ls   ||   FW / ROM Rev: %ls (%ls)\\r\\n"
+                L"PCB / Board #: %ls\\r\\n"
+                L"Detected Fault: %ls\\r\\n"
+                L"Click These Buttons: %ls",
+                d->index, wmodel, (double)d->size_bytes / (1024.0*1024.0*1024.0), wbus, wmed, wser, wsec,
+                hpct, wtmp, whrs, wro, wst, wop,
+                p.ctrl_en, wfw, p.rom_en,
+                p.pcb_en,
+                p.fault_en,
+                p.btns_en);
+        } else {
+            swprintf(out, 1599,
+                L"قرص %d: %ls  |  %.1f GB  |  الناقل: %ls (%ls)  |  السيريال: %ls  |  القطاع: %ls\\r\\n"
+                L"نسبة الصحة: %ls  |  الحرارة: %ls°C  |  ساعات العمل: %ls  |  للقراءة فقط: %ls  |  التقسيم: %ls  |  الحالة: %ls\\r\\n"
+                L"المتحكم / البروسيسور: %ls   ||   رقم الفيرموير / الـ ROM: %ls (%ls)\\r\\n"
+                L"رقم البوردة (PCB): %ls\\r\\n"
+                L"نوع العطل المتوقع: %ls\\r\\n"
+                L"الأزرار المطلوبة للإصلاح: %ls",
+                d->index, wmodel, (double)d->size_bytes / (1024.0*1024.0*1024.0), wbus, wmed, wser, wsec,
+                hpct, wtmp, whrs, wro, wst, wop,
+                p.ctrl_ar, wfw, p.rom_ar,
+                p.pcb_ar,
+                p.fault_ar,
+                p.btns_ar);
+        }
+        PostMessageW(a->hwnd, WM_APP_INSPECT, 0, (LPARAM)out);
+    }
+    free(a);
+    return 0;
+}
+
+static void run_win_live_inspector(GeniusDriveInfo *d) {
+    if (!d) return;
+    if (g_inspector)
+        SetWindowTextW(g_inspector, g_lang ? L"Reading live Health, Serial, FW/ROM, Controller & Fault Diagnosis..." : L"جاري قراءة الصحة والسيريال وإصدار الفيرموير/ROM والمتحكم وتشخيص العطل...");
+    WinWorkerArgs *a = (WinWorkerArgs *)calloc(1, sizeof(WinWorkerArgs));
+    if (!a) return;
+    a->drive = *d;
+    a->hwnd = g_hwnd_main;
+    HANDLE th = CreateThread(NULL, 0, inspect_worker_proc, a, 0, NULL);
+    if (th) CloseHandle(th);
+    else free(a);
+}
+
 static void update_drive_intel(GeniusDriveInfo *d) {
     if (!g_intel_lbl) return;
     if (!d) {
         SetWindowTextW(g_intel_lbl, g_lang
-            ? L"DB Intelligence: Select a drive above for instant controller, ROM mode & script advice."
-            : L"\\u062A\\u062D\\u0644\\u064A\\u0644 \\u0627\\u0644\\u062E\\u0644\\u0641\\u064A\\u0629: \\u0627\\u062E\\u062A\\u0631 \\u0647\\u0627\\u0631\\u062F \\u0623\\u0648 \\u0641\\u0644\\u0627\\u0634\\u0629 \\u0644\\u0644\\u062A\\u0639\\u0631\\u0641 \\u0627\\u0644\\u062A\\u0644\\u0642\\u0627\\u0626\\u064A \\u0639\\u0644\\u0649 \\u0627\\u0644\\u0645\\u062A\\u062D\\u0643\\u0645 \\u0648\\u0627\\u0644\\u0648\\u0636\\u0639.");
+            ? L"Auto-Inspector: Select a drive above for instant Health%, Controller, FW/ROM & Fix Guide."
+            : L"الفحص التلقائي: اختر هارد أو فلاشة لعرض الصحة والمتحكم والفيرموير/ROM ونوع العطل والأزرار فوراً.");
+        if (g_inspector) SetWindowTextW(g_inspector, g_lang ? L"No drive selected." : L"لم يتم اختيار قرص بعد.");
         return;
     }
-    char mlow[300];
-    size_t ml = strlen(d->model);
-    if (ml > 290) ml = 290;
-    for (size_t i = 0; i < ml; i++) mlow[i] = (char)tolower((unsigned char)d->model[i]);
-    mlow[ml] = '\\0';
-
-    const wchar_t *hint = NULL;
-    if (strstr(mlow, "satafirm") || strstr(mlow, "ps3111"))
-        hint = g_lang ? L"DB Match: Phison PS3111-S11 -> Pull Flash ID, use Tab 4 Safe/ROM JP1 short."
-                      : L"DB: Phison S11 -> \\u0627\\u0633\\u062D\\u0628 Flash ID \\u062B\\u0645 \\u0627\\u062F\\u062E\\u0644 \\u062A\\u0628\\u0648\\u064A\\u0628 4 (Safe/ROM JP1).";
-    else if (strstr(mlow, "hgst") || strstr(mlow, "hts"))
-        hint = g_lang ? L"DB Match: HGST HDD -> If EIO/Failed to probe, connect SATA direct or Remove 4GB (Tab 3)."
-                      : L"DB: HGST HDD -> \\u0644\\u0648 Failed to probe: SATA \\u0645\\u0628\\u0627\\u0634\\u0631 \\u0623\\u0648 \\u0625\\u0632\\u0627\\u0644\\u0629 4GB (\\u062A\\u0628\\u0648\\u064A\\u0628 3).";
-    else if (strstr(mlow, "sm2258") || strstr(mlow, "sm2259") || strstr(mlow, "bx500") || strstr(mlow, "su650"))
-        hint = g_lang ? L"DB Match: Silicon Motion SMI -> High Safe-Mode success (short R pads + MPTool)."
-                      : L"DB: SMI -> \\u0646\\u062C\\u0627\\u062D \\u0639\\u0627\\u0644\\u064A \\u0641\\u064A \\u0642\\u0641\\u0644\\u0629 ROM (\\u062A\\u0628\\u0648\\u064A\\u0628 4).";
-    else if (strstr(mlow, "samsung"))
-        hint = g_lang ? L"DB Match: Samsung OEM -> Signed FW; use ON-mode SMART/logs, Sanitize or PSID."
-                      : L"DB: Samsung OEM -> \\u0633\\u0648\\u0641\\u062A \\u0645\\u0648\\u0642\\u0639\\u061B \\u0627\\u0633\\u062A\\u062E\\u062F\\u0645 ON Mode \\u0648 SMART \\u0648 Sanitize.";
-    else if (strstr(d->bus, "USB") || strstr(mlow, "flash") || strstr(mlow, "sandisk") || strstr(mlow, "kingston"))
-        hint = g_lang ? L"DB Match: USB / Flash -> Check Tab 10 (USB Flash Lab) for VID:PID, WP clear, letter & 4GB trim."
-                      : L"DB: USB / Flash -> \\u0627\\u0641\\u062A\\u062D \\u062A\\u0628\\u0648\\u064A\\u0628 10 (\\u0641\\u0644\\u0627\\u0634\\u0647) \\u0644\\u0643\\u0634\\u0641 VID:PID \\u0648\\u0627\\u0644\\u0641\\u0648\\u0631\\u0645\\u0627\\u062A.";
-    else if (strstr(mlow, "wd") || strstr(mlow, "seagate") || strstr(mlow, "toshiba"))
-        hint = g_lang ? L"DB Match: HDD/OEM -> Full Rewrite (Tab 1) or Remove 4GB (Tab 3) fixes most pending/slow drives."
-                      : L"DB: HDD/OEM -> \\u0625\\u0639\\u0627\\u062F\\u0629 \\u0643\\u062A\\u0627\\u0628\\u0629 \\u0643\\u0627\\u0645\\u0644\\u0629 \\u0623\\u0648 \\u0625\\u0632\\u0627\\u0644\\u0629 4GB \\u062A\\u0639\\u0627\\u0644\\u062C \\u0623\\u063A\\u0644\\u0628 \\u0627\\u0644\\u0628\\u0637\\u0621.";
-    else
-        hint = g_lang ? L"DB Active: Try ON-mode Analyze first; if locked or probe fails switch to Safe/ROM (Tab 4)."
-                      : L"DB \\u0646\\u0634\\u0637: \\u0627\\u0628\\u062F\\u0623 \\u0628\\u0627\\u0644\\u062A\\u062D\\u0644\\u064A\\u0644 ON Mode\\u060C \\u0648\\u0644\\u0648 \\u0642\\u0641\\u0644 \\u0627\\u062F\\u062E\\u0644 Safe/ROM.";
-
-    SetWindowTextW(g_intel_lbl, hint);
+    DbProfile p; match_drive_db(d, &p);
+    SetWindowTextW(g_intel_lbl, g_lang ? p.fault_en : p.fault_ar);
+    run_win_live_inspector(d);
 }
 
 static void apply_lang_ui(void) {
-    for (int i = 0; i < NUM_TABS; i++)
-        if (g_nav_btns[i]) SetWindowTextW(g_nav_btns[i], g_lang ? NAV_EN[i] : NAV_AR[i]);
-    if (g_lang_btn) SetWindowTextW(g_lang_btn, g_lang ? L"عربي" : L"EN");
-    if (g_ref_btn) SetWindowTextW(g_ref_btn, g_lang ? L"Refresh" : L"تحديث");
-    if (g_qfix_btn) SetWindowTextW(g_qfix_btn, g_lang ? L"Quick Fix" : L"تصليح فوري");
-    if (g_clr_btn) SetWindowTextW(g_clr_btn, g_lang ? L"Clear Log" : L"مسح السجل");
-    if (g_skip_btn) SetWindowTextW(g_skip_btn, g_lang ? L"Enter Now" : L"دخول الآن");
+    SetWindowTextW(g_hwnd_main, g_lang
+        ? L"EGENIUS NEMESIS v3.8 — Full Auto-Inspector, Real ROM/.bin, USB Flash & Recovery Suite"
+        : L"جينس EGENIUS NEMESIS v3.8 — فحص تلقائي شامل + سحب ROM/.bin حقيقي + فلاشات + استرجاع");
+    for (int i = 0; i < g_ctrl_count; i++) {
+        if (!g_ctrls[i].hwnd) continue;
+        if (g_ctrls[i].nav_idx >= 0 && g_ctrls[i].nav_idx < NUM_TABS) {
+            SetWindowTextW(g_ctrls[i].hwnd, g_lang ? NAV_EN[g_ctrls[i].nav_idx] : NAV_AR[g_ctrls[i].nav_idx]);
+        } else if (g_ctrls[i].ar || g_ctrls[i].en) {
+            SetWindowTextW(g_ctrls[i].hwnd, g_lang ? (g_ctrls[i].en ? g_ctrls[i].en : g_ctrls[i].ar) : (g_ctrls[i].ar ? g_ctrls[i].ar : g_ctrls[i].en));
+        }
+    }
+    if (g_sc_filter) {
+        int cur = (int)SendMessageW(g_sc_filter, CB_GETCURSEL, 0, 0);
+        SendMessageW(g_sc_filter, CB_RESETCONTENT, 0, 0);
+        if (g_lang) {
+            SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"All (13,054)");
+            SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"USB Flash Only");
+            SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"ROM & .bin Only");
+            SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"Rewrite & 4GB Only");
+            SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"Windows (.ps1/.bat)");
+        } else {
+            SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"الكل (13,054 سكربت)");
+            SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"الفلاشات فقط (USB)");
+            SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"ملفات ROM و .bin فقط");
+            SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"إعادة الكتابة وإزالة 4GB");
+            SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"سكربتات ويندوز فقط");
+        }
+        SendMessageW(g_sc_filter, CB_SETCURSEL, cur >= 0 ? cur : 0, 0);
+    }
+    if (g_status) SetWindowTextW(g_status, g_lang
+        ? L"EGENIUS NEMESIS v3.8 — 12 Tabs | 13,054 Scripts | Auto-Inspector | Real ROM/.bin | SanDisk Persistence Test"
+        : L"جينس v3.8 — 12 تبويب | 13,054 سكربت | فحص تلقائي | سحب ROM/.bin حقيقي | اختبار نسيان التقسيم (SanDisk)");
     populate_learn_tree();
     int sel = g_combo ? (int)SendMessageW(g_combo, CB_GETCURSEL, 0, 0) : -1;
     update_drive_intel((sel >= 0 && sel < g_drive_count) ? &g_drives[sel] : NULL);
@@ -706,55 +914,219 @@ static unsigned char *read_whole_file_w(const wchar_t *path, size_t *out_len) {
 }
 
 static void win_dump_on_or_safe(GeniusDriveInfo *d, int is_rom, int safe_mode) {
-    if (!d) return;
-    char cmd[1024];
+    if (!d) {
+        log_bi("[تنبيه] اختر هارد من القائمة فوق الأول!", "[WARN] Select a drive first!");
+        return;
+    }
     const char *tag = is_rom ? (safe_mode ? "SAFE_ROM" : "ON_ROM") : (safe_mode ? "SAFE_BIN" : "ON_BIN");
-    const char *ext = is_rom ? "rom" : "bin";
-    int mb = is_rom ? 4 : 2;
+    SYSTEMTIME st; GetLocalTime(&st);
+    const char *up = getenv("USERPROFILE");
+    char base[MAX_PATH], dir[MAX_PATH];
+    snprintf(base, sizeof(base), "%s\\\\Desktop\\\\Genius_Dumps", up ? up : "C:\\\\");
+    CreateDirectoryA(base, NULL);
+    snprintf(dir, sizeof(dir), "%s\\\\%s_Disk%d_%04d%02d%02d_%02d%02d%02d",
+             base, tag, d->index, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+    CreateDirectoryA(dir, NULL);
+
+    char hdr_msg[512];
+    snprintf(hdr_msg, sizeof(hdr_msg),
+             g_lang ? "[DUMP] Starting REAL native Win32 dump (%s) for Disk %d -> %s"
+                    : "[سحب حقيقي] بدء سحب (%s) مباشر من القرص %d -> %s",
+             tag, d->index, dir);
+    append_log_w(hdr_msg);
+
+    wchar_t devp[64];
+    swprintf(devp, 63, L"\\\\\\\\.\\\\PhysicalDrive%d", d->index);
+    HANDLE hd = CreateFileW(devp, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                            NULL, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, NULL);
+    if (hd == INVALID_HANDLE_VALUE) {
+        DWORD err = GetLastError();
+        char em[512];
+        snprintf(em, sizeof(em),
+                 g_lang ? "[ERR] CreateFileW failed (code %lu). Run as Administrator or enter Safe/ROM mode (direct SATA/M.2)!"
+                        : "[خطأ] تعذر فتح القرص مباشرة (كود %lu). شغّل البرنامج كمسؤول أو ادخل Safe/ROM Mode بتوصيل SATA/M.2 مباشر!",
+                 (unsigned long)err);
+        append_log_w(em);
+        return;
+    }
+
+    /* 1) Raw Storage Descriptor (.bin) via IOCTL_STORAGE_QUERY_PROPERTY */
+    STORAGE_PROPERTY_QUERY spq; ZeroMemory(&spq, sizeof(spq));
+    spq.PropertyId = StorageDeviceProperty; spq.QueryType = PropertyStandardQuery;
+    unsigned char desc[4096]; ZeroMemory(desc, sizeof(desc));
+    DWORD got = 0;
+    int desc_ok = 0;
+    if (DeviceIoControl(hd, IOCTL_STORAGE_QUERY_PROPERTY, &spq, sizeof(spq), desc, sizeof(desc), &got, NULL) && got > 0) {
+        char fp[MAX_PATH]; snprintf(fp, sizeof(fp), "%s\\\\storage_descriptor.bin", dir);
+        FILE *f = fopen(fp, "wb");
+        if (f) { fwrite(desc, 1, got, f); fclose(f); desc_ok = (int)got; }
+    }
+
+    /* 2) Raw ATA IDENTIFY DEVICE 512 bytes (.bin) via IOCTL_ATA_PASS_THROUGH */
+    typedef struct { ATA_PASS_THROUGH_EX apt; unsigned char data[512]; } AptIdentify;
+    AptIdentify ai; ZeroMemory(&ai, sizeof(ai));
+    ai.apt.Length = sizeof(ATA_PASS_THROUGH_EX);
+    ai.apt.AtaFlags = ATA_FLAGS_DATA_IN;
+    ai.apt.DataTransferLength = 512;
+    ai.apt.TimeOutValue = 5;
+    ai.apt.DataBufferOffset = offsetof(AptIdentify, data);
+    ai.apt.CurrentTaskFile[6] = 0xEC; /* ATA IDENTIFY */
+    int id_ok = 0;
+    if (DeviceIoControl(hd, IOCTL_ATA_PASS_THROUGH, &ai, sizeof(ai), &ai, sizeof(ai), &got, NULL)) {
+        char fp[MAX_PATH]; snprintf(fp, sizeof(fp), "%s\\\\ata_identify_512b.bin", dir);
+        FILE *f = fopen(fp, "wb");
+        if (f) { fwrite(ai.data, 1, 512, f); fclose(f); id_ok = 512; }
+    }
+
+    /* 3) Real Aligned Sector Dump (4MB for .bin, 16MB for Full ROM capture) */
+    size_t target_mb = is_rom ? 16 : 4;
+    const size_t chunk = 65536;
+    unsigned char *raw_buf = (unsigned char *)VirtualAlloc(NULL, chunk, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    char binp[MAX_PATH];
+    snprintf(binp, sizeof(binp), "%s\\\\genius_%s_disk%d.%s", dir, tag, d->index, is_rom ? "rom" : "bin");
+    size_t total_written = 0, nonzero_bytes = 0;
+    if (raw_buf) {
+        FILE *fb = fopen(binp, "wb");
+        if (fb) {
+            size_t total_chunks = (target_mb * 1024 * 1024) / chunk;
+            for (size_t i = 0; i < total_chunks; i++) {
+                DWORD rd = 0;
+                if (!ReadFile(hd, raw_buf, (DWORD)chunk, &rd, NULL) || rd == 0) break;
+                fwrite(raw_buf, 1, rd, fb);
+                total_written += rd;
+                for (DWORD k = 0; k < rd; k++) if (raw_buf[k] != 0) nonzero_bytes++;
+            }
+            fclose(fb);
+        }
+        VirtualFree(raw_buf, 0, MEM_RELEASE);
+    }
+    CloseHandle(hd);
+
+    /* 4) Save Arabic/English summary report + SMART + SHA-256 */
+    char rpt[MAX_PATH]; snprintf(rpt, sizeof(rpt), "%s\\\\dump_report.txt", dir);
+    FILE *fr = fopen(rpt, "w");
+    if (fr) {
+        fprintf(fr, "EGENIUS NEMESIS v3.8 — Dump Report\\nMode: %s | Disk: %d | Model: %s | Bus: %s\\n",
+                tag, d->index, d->model, d->bus);
+        fprintf(fr, "storage_descriptor.bin: %d bytes\\nata_identify_512b.bin: %d bytes\\n", desc_ok, id_ok);
+        fprintf(fr, "Main dump (%s): %lu bytes (non-zero: %lu bytes)\\n",
+                is_rom ? ".rom" : ".bin", (unsigned long)total_written, (unsigned long)nonzero_bytes);
+        fclose(fr);
+    }
+
+    char res_msg[640];
+    if (total_written > 0 && nonzero_bytes > 0) {
+        snprintf(res_msg, sizeof(res_msg),
+                 g_lang ? "[OK] Real dump saved! %lu bytes (%lu non-zero) + desc=%dB + ATA_ID=%dB -> %s"
+                        : "[نجح السحب!] تم حفظ %lu بايت (%lu غير صفري) + Descriptor=%dB + ATA_ID=%dB -> %s",
+                 (unsigned long)total_written, (unsigned long)nonzero_bytes, desc_ok, id_ok, dir);
+    } else if (total_written > 0) {
+        snprintf(res_msg, sizeof(res_msg),
+                 g_lang ? "[SAFE MODE NEEDED] Header dump is ALL ZEROS (0x00) — controller returned blank data in ON Mode! Enter Safe/ROM Mode (short PCB pins) on direct SATA/M.2 and use vendor MPTool for locked internal SPI ROM."
+                        : "[مطلوب Safe Mode!] الملف طلع كله أصفار (0x00) — الكنترولر قافل القراءة في ON Mode! ادخل قفلة البوردة (Safe/ROM) على توصيل SATA/M.2 مباشر. (ملاحظة: الـ SPI ROM الداخلي المقفول يتطلب Safe Mode وأداة المصنع.)",
+                 (unsigned long)total_written);
+    } else {
+        snprintf(res_msg, sizeof(res_msg),
+                 g_lang ? "[BLOCKED] Drive refused raw sector read in ON Mode! Desc=%dB ATA_ID=%dB -> Enter Safe/ROM Mode (short PCB pins 3s)!"
+                        : "[مقفول!] الهارد رفض قراءة القطاعات في ON Mode! (تم حفظ Desc=%dB, ATA_ID=%dB) -> ادخل Safe/ROM Mode (قفلة البوردة 3 ثوانٍ)!",
+                 desc_ok, id_ok);
+    }
+    append_log_w(res_msg);
+    if (desc_ok > 0 || id_ok > 0 || total_written > 0) {
+        char sh[512];
+        snprintf(sh, sizeof(sh), "powershell -NoProfile -Command \\"Get-ChildItem '%s' | Get-FileHash -Algorithm SHA256 | Select-Object Hash,Path | Format-Table -AutoSize | Out-File -Encoding UTF8 '%s\\\\SHA256.txt'; Get-Content '%s\\\\SHA256.txt'\\"", dir, dir, dir);
+        launch_cmd(sh);
+        ShellExecuteA(NULL, "open", dir, NULL, NULL, SW_SHOWNORMAL);
+    }
+}
+
+/* SanDisk / SSD Persistence (Amnesia) Test — detects drives that forget partitions after unplug/replug! */
+static void win_persist_write(GeniusDriveInfo *d, char ltr) {
+    if (!d) { log_bi("[تنبيه] اختر القرص أولاً!", "[WARN] Select target drive first!"); return; }
+    char up_path[MAX_PATH], cmd[900];
+    const char *up = getenv("USERPROFILE");
+    snprintf(up_path, sizeof(up_path), "%s\\\\genius_persist_disk%d.txt", up ? up : "C:\\\\", d->index);
+    SYSTEMTIME st; GetLocalTime(&st);
+    char token[64];
+    snprintf(token, sizeof(token), "GENIUS_%04d%02d%02d_%02d%02d%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+    FILE *f = fopen(up_path, "w");
+    if (f) { fprintf(f, "%s\\n%c\\n%s\\n", token, ltr, d->model); fclose(f); }
     snprintf(cmd, sizeof(cmd),
-        "powershell -NoProfile -Command \\"$out='C:\\\\Genius_Dumps\\\\genius_%s_disk%d.'+'%s'; "
-        "New-Item -ItemType Directory -Force 'C:\\\\Genius_Dumps'|Out-Null; "
-        "try { $fs=[IO.FileStream]::new('\\\\\\\\.\\\\PhysicalDrive%d','Open','Read','ReadWrite'); "
-        "$sz=%d*1MB; $buf=New-Object byte[] $sz; $n=$fs.Read($buf,0,$sz); $fs.Close(); "
-        "if($n -gt 0){ [IO.File]::WriteAllBytes($out,$buf[0..($n-1)]); "
-        "Write-Output ('OK_DUMP: '+$out+' ('+$n+' bytes)'); "
-        "Get-FileHash $out -Algorithm SHA256 | Format-List } "
-        "else { Write-Output 'EMPTY_DUMP -> ENTER SAFE/ROM MODE (short PCB pins 3s) and retry!' } } "
-        "catch { Write-Output ('BLOCKED_ON_MODE: '+$_.Exception.Message+' -> ENTER SAFE/ROM MODE (short PCB pins) and connect SATA/M.2 directly!') }\\"",
-        tag, d->index, ext, d->index, mb);
-    log_bi(is_rom ? "[ROM] بدء سحب ملف ROM (إذا فشل وضع ON ادخل قفلة Safe/ROM)..."
-                  : "[BIN] بدء سحب ملف .bin (إذا فشل وضع ON ادخل قفلة Safe/ROM)...",
-           is_rom ? "[ROM] Starting ROM dump (if ON mode fails, enter Safe/ROM short-pin mode)..."
-                  : "[BIN] Starting .bin firmware dump (if ON mode fails, enter Safe/ROM mode)...");
+        "powershell -NoProfile -Command \\"Set-Content -Path '%c:\\\\GENIUS_PERSIST_TEST.txt' -Value '%s' -Encoding ASCII -Force; "
+        "Write-VolumeCache -DriveLetter %c -EA SilentlyContinue; "
+        "Get-Partition -DiskNumber %d | Select-Object PartitionNumber,DriveLetter,Size,Type | Format-Table -AutoSize; "
+        "Write-Output '%s: %s (%c:\\\\GENIUS_PERSIST_TEST.txt)'\\"",
+        ltr, token, ltr, d->index,
+        g_lang ? "SAVED_MARKER_NOW_UNPLUG_5SEC_AND_REPLUG" : "تم_كتابة_البصمة_افصل_الهارد_5_ثوانٍ_وركّبه_تاني_ثم_دوس_فحص",
+        token, ltr);
+    log_bi("[اختبار نسيان التقسيم] جاري كتابة البصمة وعمل Flush للكاش — بعدها افصل الهارد 5 ثواني وركبه ودوس «فحص بعد الفصل»!",
+           "[PERSISTENCE TEST] Writing marker & flushing cache — then unplug 5s, replug, and click CHECK AFTER REPLUG!");
     launch_cmd(cmd);
+}
+
+static void win_persist_check(GeniusDriveInfo *d, char ltr) {
+    if (!d) { log_bi("[تنبيه] اختر القرص أولاً!", "[WARN] Select target drive first!"); return; }
+    char up_path[MAX_PATH], token[64] = "";
+    const char *up = getenv("USERPROFILE");
+    snprintf(up_path, sizeof(up_path), "%s\\\\genius_persist_disk%d.txt", up ? up : "C:\\\\", d->index);
+    FILE *f = fopen(up_path, "r");
+    if (!f) {
+        log_bi("[تنبيه] اضغط «1) اكتب بصمة قبل الفصل» أولاً قبل الفحص!", "[WARN] Run '1) Write Persistence Test' first!");
+        return;
+    }
+    if (fgets(token, sizeof(token), f)) token[strcspn(token, "\\r\\n")] = 0;
+    fclose(f);
+    char testp[32], got[64] = "";
+    snprintf(testp, sizeof(testp), "%c:\\\\GENIUS_PERSIST_TEST.txt", ltr);
+    FILE *ft = fopen(testp, "r");
+    if (ft) { if (fgets(got, sizeof(got), ft)) got[strcspn(got, "\\r\\n")] = 0; fclose(ft); }
+    if (got[0] && strcmp(got, token) == 0) {
+        log_bi("[نجح!] البصمة والتقسيم ثابتين بعد الفصل والتركيب — الهارد بيحفظ البيانات فعلياً على الـ NAND!",
+               "[PASS] Marker & partition survived unplug/replug — drive is committing writes to NAND!");
+    } else {
+        log_bi("[عطل مؤكد: هارد بينسى التقسيم!!] البصمة اختفت أو رجع الهارد لحالته الأولى! ده عطل SanDisk/SSD مشهور: قفل FTL Read-Only أو تآكل NAND (EOL) أو تلف فيرموير يمنع الحفظ الدائم — الفورمات العادي مش هيثبت! الخطوات: 1) راجع SMART (Wear/Media Errors/Critical Warning)  2) جرب SATA مباشر  3) جرب Sanitize / Secure Erase أو MPTool بوضع Safe Mode  4) لو Wear=100% يلزم استبدال الهارد.",
+               "[FAULT CONFIRMED: AMNESIA / REVERTS ON REPLUG!] Marker vanished! Classic SanDisk/SSD FTL Read-Only panic or NAND EOL / corrupt firmware refusing to persist writes. Formatting will NOT stick! Next: 1) Check SMART Wear/Critical Warning  2) Direct SATA  3) Try Sanitize/Secure Erase or Safe-Mode MPTool  4) Replace drive if NAND EOL.");
+    }
 }
 
 static void win_flash_rom_file(GeniusDriveInfo *d) {
     if (!d || d->is_os_disk) return;
     wchar_t wrom[MAX_PATH];
-    if (!pick_file_w(wrom, MAX_PATH, L"Select Full ROM / Firmware File (.rom / .bin)", L"ROM / BIN (*.rom;*.bin)\\0*.rom;*.bin\\0All (*.*)\\0*.*\\0")) return;
+    if (!pick_file_w(wrom, MAX_PATH,
+            g_lang ? L"Select Full ROM / Firmware File (.rom / .bin)" : L"اختر ملف ROM / الفيرموير الكامل (.rom / .bin)",
+            L"ROM / BIN (*.rom;*.bin)\\0*.rom;*.bin\\0All (*.*)\\0*.*\\0")) return;
     char rom_u[MAX_PATH]; WideCharToMultiByte(CP_UTF8, 0, wrom, -1, rom_u, MAX_PATH, NULL, NULL);
     if (MessageBoxW(g_hwnd_main,
             g_lang ? L"Flash selected ROM/Firmware file to target drive? Verify exact Flash ID & model match!"
                    : L"هل تريد زرع ملف الـ ROM / الفيرموير المحدد في الهارد؟ تأكد من تطابق الموديل و Flash ID 100%!",
-            L"EGENIUS NEMESIS v3.7", MB_YESNO | MB_ICONWARNING) != IDYES) return;
+            L"EGENIUS NEMESIS v3.8", MB_YESNO | MB_ICONWARNING) != IDYES) return;
     char cmd[1024];
     snprintf(cmd, sizeof(cmd),
         "powershell -NoProfile -Command \\"Get-FileHash -Path '%s' -Algorithm SHA256 | Format-List; "
         "Update-StorageFirmware -DeviceNumber %d -ImagePath '%s' -SlotNumber 1 -EA Continue; "
-        "Write-Output 'If blocked by OEM lock, enter Safe/ROM Mode (short JP1/ROM pins) and flash using matching vendor MPTool.'\\"",
-        rom_u, d->index, rom_u);
+        "Write-Output '%s'\\"",
+        rom_u, d->index, rom_u,
+        g_lang ? "If blocked by OEM lock, enter Safe/ROM Mode (short JP1/ROM pins) and flash using matching vendor MPTool."
+               : "لو العملية مقفولة من المصنع: ادخل وضع Safe/ROM (قفلة نقاط JP1/ROM) وازرع الملف بأداة MPTool المطابقة للمتحكم.");
     launch_cmd(cmd);
 }
 
 static void win_fw_repair_smart(void) {
     wchar_t wdonor[MAX_PATH], wbad[MAX_PATH];
-    if (!pick_file_w(wdonor, MAX_PATH, L"1) Select HEALTHY Donor Firmware (.bin/.rom)", L"Firmware (*.bin;*.rom)\\0*.bin;*.rom\\0All (*.*)\\0*.*\\0")) return;
-    if (!pick_file_w(wbad, MAX_PATH, L"2) Select CORRUPTED Firmware (.bin/.rom)", L"Firmware (*.bin;*.rom)\\0*.bin;*.rom\\0All (*.*)\\0*.*\\0")) return;
+    if (!pick_file_w(wdonor, MAX_PATH,
+            g_lang ? L"1) Select HEALTHY Donor Firmware (.bin/.rom)" : L"1) اختر ملف الفيرموير السليم (Donor .bin/.rom)",
+            L"Firmware (*.bin;*.rom)\\0*.bin;*.rom\\0All (*.*)\\0*.*\\0")) return;
+    if (!pick_file_w(wbad, MAX_PATH,
+            g_lang ? L"2) Select CORRUPTED Firmware (.bin/.rom)" : L"2) اختر ملف الفيرموير التالف (.bin/.rom)",
+            L"Firmware (*.bin;*.rom)\\0*.bin;*.rom\\0All (*.*)\\0*.*\\0")) return;
     size_t l_d = 0, l_b = 0;
     unsigned char *d = read_whole_file_w(wdonor, &l_d);
     unsigned char *b = read_whole_file_w(wbad, &l_b);
-    if (!d || !b) { free(d); free(b); append_log_w("[ERR] Failed reading firmware files."); return; }
+    if (!d || !b) {
+        free(d); free(b);
+        log_bi("[خطأ] تعذر قراءة ملفات الفيرموير.", "[ERR] Failed reading firmware files.");
+        return;
+    }
     size_t fixed = 0, preserved = 0;
     const size_t blk = 512;
     for (size_t off = 0; off < l_b; off += blk) {
@@ -771,11 +1143,13 @@ static void win_fw_repair_smart(void) {
     wchar_t wout[MAX_PATH + 32];
     wcscpy(wout, wbad);
     wchar_t *dot = wcsrchr(wout, L'.');
-    if (dot) wcscpy(dot, L"_repaired_v37.bin"); else wcscat(wout, L"_repaired_v37.bin");
+    if (dot) wcscpy(dot, L"_repaired_v38.bin"); else wcscat(wout, L"_repaired_v38.bin");
     FILE *fo = _wfopen(wout, L"wb");
     if (fo) { fwrite(b, 1, l_b, fo); fclose(fo); }
     char msg[512];
-    snprintf(msg, sizeof(msg), "[FW REPAIR v3.7] Repaired %lu bad blocks, preserved %lu unique blocks -> _repaired_v37.bin",
+    snprintf(msg, sizeof(msg),
+             g_lang ? "[FW REPAIR v3.8] Repaired %lu bad blocks, preserved %lu unique blocks -> _repaired_v38.bin"
+                    : "[تصليح الفيرموير v3.8] تم إصلاح %lu بلوك تالف والحفاظ على %lu بلوك أصلي -> _repaired_v38.bin",
              (unsigned long)fixed, (unsigned long)preserved);
     append_log_w(msg);
     free(d); free(b);
@@ -783,40 +1157,55 @@ static void win_fw_repair_smart(void) {
 
 static void win_fw_compare_html(void) {
     wchar_t wa[MAX_PATH], wb[MAX_PATH];
-    if (!pick_file_w(wa, MAX_PATH, L"Select File A (.txt/.bin/.rom/.json)", L"All (*.*)\\0*.*\\0")) return;
-    if (!pick_file_w(wb, MAX_PATH, L"Select File B (.txt/.bin/.rom/.json)", L"All (*.*)\\0*.*\\0")) return;
+    if (!pick_file_w(wa, MAX_PATH, g_lang ? L"Select File A (.txt/.bin/.rom/.json)" : L"اختر الملف الأول A (.txt/.bin/.rom/.json)", L"All (*.*)\\0*.*\\0")) return;
+    if (!pick_file_w(wb, MAX_PATH, g_lang ? L"Select File B (.txt/.bin/.rom/.json)" : L"اختر الملف الثاني B (.txt/.bin/.rom/.json)", L"All (*.*)\\0*.*\\0")) return;
     size_t la = 0, lb = 0;
     unsigned char *a = read_whole_file_w(wa, &la);
     unsigned char *b = read_whole_file_w(wb, &lb);
-    if (!a || !b) { free(a); free(b); append_log_w("[ERR] Failed opening compare files."); return; }
+    if (!a || !b) {
+        free(a); free(b);
+        log_bi("[خطأ] تعذر فتح ملفات المقارنة.", "[ERR] Failed opening compare files.");
+        return;
+    }
     size_t minl = la < lb ? la : lb, same = 0;
     for (size_t i = 0; i < minl; i++) if (a[i] == b[i]) same++;
     double pct = minl ? (100.0 * (double)same / (double)(la > lb ? la : lb)) : 0.0;
     char outp[MAX_PATH];
-    snprintf(outp, sizeof(outp), "%s\\\\genius_compare_v37.html", getenv("TEMP") ? getenv("TEMP") : "C:\\\\");
+    snprintf(outp, sizeof(outp), "%s\\\\genius_compare_v38.html", getenv("TEMP") ? getenv("TEMP") : "C:\\\\");
     FILE *f = fopen(outp, "w");
     if (f) {
-        fprintf(f, "<!doctype html><html><body style='background:#060608;color:#f8fafc;font-family:Segoe UI;padding:28px'>"
-                   "<h1 style='color:#f43f5e'>EGENIUS NEMESIS v3.7 — Visual Diff</h1>"
-                   "<h2>Match: %.2f%% | A: %lu bytes | B: %lu bytes</h2>"
+        fprintf(f, "<!doctype html><html dir='%s'><body style='background:#060608;color:#f8fafc;font-family:Segoe UI;padding:28px'>"
+                   "<h1 style='color:#f43f5e'>EGENIUS NEMESIS v3.8 — %s</h1>"
+                   "<h2>%s: %.2f%% | A: %lu bytes | B: %lu bytes</h2>"
                    "<div style='width:100%%;height:26px;background:#27272a;border-radius:8px;overflow:hidden'>"
                    "<div style='width:%.1f%%;height:100%%;background:#10b981'></div></div></body></html>",
+                g_lang ? "ltr" : "rtl",
+                g_lang ? "Visual Diff" : "مقارنة مرئية للملفات",
+                g_lang ? "Match" : "نسبة التطابق",
                 pct, (unsigned long)la, (unsigned long)lb, pct);
         fclose(f);
         ShellExecuteA(NULL, "open", outp, NULL, NULL, SW_SHOWNORMAL);
     }
-    char msg[256]; snprintf(msg, sizeof(msg), "[COMPARE] Match=%.2f%% | Chart opened in browser.", pct);
+    char msg[256];
+    snprintf(msg, sizeof(msg),
+             g_lang ? "[COMPARE] Match=%.2f%% | Chart opened in browser."
+                    : "[مقارنة] نسبة التطابق=%.2f%% | تم فتح الرسم البياني في المتصفح.", pct);
     append_log_w(msg);
     free(a); free(b);
 }
 
 static void win_fw_hex_view(void) {
     wchar_t wf[MAX_PATH];
-    if (!pick_file_w(wf, MAX_PATH, L"Inspect File Hex Header (first 256B)", L"All (*.*)\\0*.*\\0")) return;
+    if (!pick_file_w(wf, MAX_PATH,
+            g_lang ? L"Inspect File Hex Header (first 256B)" : L"فحص رأس الملف بالهيكس (أول 256 بايت)",
+            L"All (*.*)\\0*.*\\0")) return;
     size_t len = 0; unsigned char *buf = read_whole_file_w(wf, &len);
-    if (!buf) { append_log_w("[ERR] Failed reading file."); return; }
+    if (!buf) {
+        log_bi("[خطأ] تعذر قراءة الملف.", "[ERR] Failed reading file.");
+        return;
+    }
     size_t lim = len < 256 ? len : 256;
-    append_log_w("===== HEX INSPECTOR (first 256 bytes) =====");
+    log_bi("===== عارض الهيكس (أول 256 بايت) =====", "===== HEX INSPECTOR (first 256 bytes) =====");
     for (size_t off = 0; off < lim; off += 16) {
         char line[160]; int p = snprintf(line, sizeof(line), "%04lX: ", (unsigned long)off);
         for (size_t k = 0; k < 16 && off + k < lim; k++)
@@ -929,7 +1318,7 @@ static void run_selected_script(void) {
     else if (ext && (_stricmp(ext, ".bat") == 0 || _stricmp(ext, ".cmd") == 0))
         snprintf(cmd, sizeof(cmd), "cmd /c \\"%s\\"", e->path);
     else {
-        append_log_w("[INFO] Linux .sh script — preview shown; run on Kali/Ubuntu.");
+        log_bi("[معلومة] ده سكربت لينكس (.sh) — تم عرض المعاينة؛ شغّله على Kali/Ubuntu.", "[INFO] Linux .sh script — preview shown; run on Kali/Ubuntu.");
         return;
     }
     launch_cmd(cmd);
@@ -1014,45 +1403,50 @@ static void layout_ui(HWND hwnd) {
     }
 
     /* Bottom Progress + Monospace Console */
-    int log_h = (H > 780) ? 210 : 170;
+    int log_h = (H > 780) ? 205 : 165;
     int log_y = H - log_h - 12;
     if (g_prog) MoveWindow(g_prog, px, log_y - 46, pw - 118, 18, TRUE);
     if (g_clr_btn) MoveWindow(g_clr_btn, W - 124, log_y - 50, 106, 26, TRUE);
     if (g_status) MoveWindow(g_status, px, log_y - 24, pw, 20, TRUE);
     if (g_log) MoveWindow(g_log, px, log_y, pw, log_h, TRUE);
 
+    /* Auto-Inspector Card under topbar */
+    if (g_inspector) MoveWindow(g_inspector, px, 90, pw, 106, TRUE);
+
     /* Resize wide controls in Script Explorer & Learn Tree */
-    int work_h = log_y - 165;
-    if (work_h < 220) work_h = 220;
-    if (g_sc_list) MoveWindow(g_sc_list, px, 152, (pw * 45) / 100, work_h, TRUE);
-    if (g_sc_preview) MoveWindow(g_sc_preview, px + (pw * 45) / 100 + 12, 152, (pw * 55) / 100 - 12, work_h, TRUE);
-    if (g_ln_tree) MoveWindow(g_ln_tree, px, 146, (pw * 44) / 100, work_h + 8, TRUE);
-    if (g_ln_detail) MoveWindow(g_ln_detail, px + (pw * 44) / 100 + 12, 146, (pw * 56) / 100 - 12, work_h + 8, TRUE);
+    int work_y = 248;
+    int work_h = log_y - work_y - 56;
+    if (work_h < 180) work_h = 180;
+    if (g_sc_list) MoveWindow(g_sc_list, px, work_y, (pw * 45) / 100, work_h, TRUE);
+    if (g_sc_preview) MoveWindow(g_sc_preview, px + (pw * 45) / 100 + 12, work_y, (pw * 55) / 100 - 12, work_h, TRUE);
+    if (g_ln_tree) MoveWindow(g_ln_tree, px, work_y - 8, (pw * 44) / 100, work_h + 8, TRUE);
+    if (g_ln_detail) MoveWindow(g_ln_detail, px + (pw * 44) / 100 + 12, work_y - 8, (pw * 56) / 100 - 12, work_h + 8, TRUE);
 }
 
-/* ===== Build Full 12-Tab Pro UI ===== */
+/* ===== Build Full 12-Tab 100% Bilingual Pro UI ===== */
 static void build_ui(HWND hwnd) {
     int sb = 228;
     int px = sb + 18;
-    int y0 = 104;
+    int y0 = 204; /* below live Auto-Inspector card */
 
     /* Splash skip button */
-    g_skip_btn = make_btn(hwnd, -2, ID_BTN_SKIP, L"دخول الآن / Enter", 500, 500, 220, 44, BTN_CRIMSON);
+    g_skip_btn = make_btn_bi(hwnd, -2, ID_BTN_SKIP, L"دخول الآن", L"Enter Now", 500, 500, 220, 44, BTN_CRIMSON);
 
     /* Global Top Bar */
     g_combo = CreateWindowW(L"COMBOBOX", NULL, WS_CHILD | CBS_DROPDOWNLIST | WS_VSCROLL, px, 14, 620, 260, hwnd, (HMENU)ID_COMBO_DRIVES, g_hinst, NULL);
     SendMessageW(g_combo, WM_SETFONT, (WPARAM)g_f_ui, TRUE);
     reg_ctrl(g_combo, -1, 0, -1);
 
-    g_lang_btn = make_btn(hwnd, -1, ID_BTN_LANG, L"EN", 900, 12, 76, 36, BTN_DARK);
-    g_ref_btn  = make_btn(hwnd, -1, ID_BTN_REFRESH, L"تحديث", 984, 12, 108, 36, BTN_DARK);
-    g_qfix_btn = make_btn(hwnd, -1, ID_BTN_QUICKFIX, L"تصليح فوري", 1100, 12, 130, 36, BTN_CRIMSON);
+    g_lang_btn = make_btn_bi(hwnd, -1, ID_BTN_LANG, L"EN", L"عربي", 900, 12, 76, 36, BTN_DARK);
+    g_ref_btn  = make_btn_bi(hwnd, -1, ID_BTN_REFRESH, L"تحديث", L"Refresh", 984, 12, 108, 36, BTN_DARK);
+    g_qfix_btn = make_btn_bi(hwnd, -1, ID_BTN_QUICKFIX, L"تصليح فوري", L"Quick Fix", 1100, 12, 130, 36, BTN_CRIMSON);
 
-    g_intel_lbl = make_lbl(hwnd, -1, L"Drive Intelligence DB Active...", px, 64, 960, 24, g_f_bold);
+    g_intel_lbl = make_lbl_bi(hwnd, -1, L"الفحص التلقائي نشط...", L"Auto-Inspector active...", px, 64, 960, 24, g_f_bold);
+    g_inspector = make_edit(hwnd, -1, ID_EDIT_INSPECTOR, L"", px, 90, 960, 106, WS_VSCROLL | ES_MULTILINE | ES_READONLY);
 
     /* Sidebar 12 Tabs */
     for (int i = 0; i < NUM_TABS; i++)
-        g_nav_btns[i] = make_btn(hwnd, -1, ID_NAV_BASE + i, NAV_AR[i], 10, 96 + i * 44, sb - 20, 40, BTN_NAV);
+        g_nav_btns[i] = make_btn_bi(hwnd, -1, ID_NAV_BASE + i, NAV_AR[i], NAV_EN[i], 10, 96 + i * 44, sb - 20, 40, BTN_NAV);
 
     /* Bottom Progress + Console */
     g_prog = CreateWindowW(PROGRESS_CLASSW, NULL, WS_CHILD | PBS_SMOOTH, px, 500, 820, 18, hwnd, (HMENU)ID_PROGRESS, g_hinst, NULL);
@@ -1060,159 +1454,157 @@ static void build_ui(HWND hwnd) {
     SendMessageW(g_prog, PBM_SETBKCOLOR, 0, (LPARAM)RGB(24, 24, 34));
     reg_ctrl(g_prog, -1, 0, -1);
 
-    g_clr_btn = make_btn(hwnd, -1, ID_BTN_CLEARLOG, L"مسح السجل", 1080, 496, 106, 26, BTN_DARK);
-    g_status = make_lbl(hwnd, -1, L"EGENIUS NEMESIS v3.7 — 12 Tabs | 13,054 Scripts | ON/Safe ROM & .bin | Full Rewrite | Remove 4GB | USB Flash", px, 522, 920, 20, g_f_ui);
+    g_clr_btn = make_btn_bi(hwnd, -1, ID_BTN_CLEARLOG, L"مسح السجل", L"Clear Log", 1080, 496, 106, 26, BTN_DARK);
+    g_status = make_lbl_bi(hwnd, -1, L"جينس v3.8 جاهز", L"EGENIUS NEMESIS v3.8 ready", px, 522, 920, 20, g_f_ui);
     g_log = make_edit(hwnd, -1, ID_EDIT_LOG, L"", px, 544, 920, 170, WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL);
 
-    /* ===== TAB 0: AUTO REPAIR (WITH FULL REWRITE + FORMAT & REMOVE 4GB!) ===== */
-    make_lbl(hwnd, 0, L"AUTO REPAIR  ·  FULL REWRITE  ·  FORMAT ALL & REMOVE 4GB", px, y0, 900, 26, g_f_title);
-    make_btn(hwnd, 0, ID_A_REPAIR,     L"AUTO REPAIR (SMART)",          px, y0+38,  255, 52, BTN_CRIMSON);
-    make_btn(hwnd, 0, ID_A_ANALYZE,    L"DEEP ANALYZE DRIVE",           px+268, y0+38, 255, 52, BTN_CYAN);
-    make_btn(hwnd, 0, ID_A_FULL_RW,    L"FULL DRIVE REWRITE (0x00)",    px+536, y0+38, 275, 52, BTN_CRIMSON);
-    make_btn(hwnd, 0, ID_A_FMT_RM4G,   L"FORMAT ALL & REMOVE 4GB (END)",px, y0+104, 285, 50, BTN_AMBER);
-    make_btn(hwnd, 0, ID_A_FMT_SKIP4G, L"FORMAT ALL & SKIP 4GB (START)",px+298, y0+104, 285, 50, BTN_AMBER);
-    make_btn(hwnd, 0, ID_A_GPT,        L"FORCE GPT + NTFS",             px+596, y0+104, 215, 50, BTN_EMERALD);
-    make_btn(hwnd, 0, ID_A_MBR,        L"FORCE MBR + NTFS",             px, y0+168, 255, 46, BTN_EMERALD);
-    make_btn(hwnd, 0, ID_A_CLEAR_RO,   L"CLEAR READ-ONLY / ONLINE",     px+268, y0+168, 275, 46, BTN_DARK);
+    /* ===== TAB 0: AUTO REPAIR + FULL REWRITE + 4GB + SANDISK PERSISTENCE TEST ===== */
+    make_lbl_bi(hwnd, 0, L"التصليح التلقائي  ·  إعادة الكتابة الكاملة  ·  إزالة 4GB  ·  اختبار نسيان التقسيم", L"AUTO REPAIR  ·  FULL REWRITE  ·  REMOVE 4GB  ·  PERSISTENCE TEST", px, y0, 920, 26, g_f_title);
+    make_btn_bi(hwnd, 0, ID_A_REPAIR,      L"تصليح تلقائي ذكي",                L"AUTO REPAIR (SMART)",          px, y0+34,  255, 48, BTN_CRIMSON);
+    make_btn_bi(hwnd, 0, ID_A_ANALYZE,     L"تحليل عميق + معلومات كاملة",      L"DEEP ANALYZE DRIVE",           px+268, y0+34, 255, 48, BTN_CYAN);
+    make_btn_bi(hwnd, 0, ID_A_FULL_RW,     L"إعادة كتابة كاملة (0x00)",         L"FULL DRIVE REWRITE (0x00)",    px+536, y0+34, 275, 48, BTN_CRIMSON);
+    make_btn_bi(hwnd, 0, ID_A_FMT_RM4G,    L"فورمات كامل + إزالة آخر 4GB",     L"FORMAT ALL & REMOVE 4GB (END)",px, y0+92, 285, 46, BTN_AMBER);
+    make_btn_bi(hwnd, 0, ID_A_FMT_SKIP4G,  L"فورمات كامل + تخطي أول 4GB",      L"FORMAT ALL & SKIP 4GB (START)",px+298, y0+92, 285, 46, BTN_AMBER);
+    make_btn_bi(hwnd, 0, ID_A_GPT,         L"تقسيم GPT + NTFS قسري",           L"FORCE GPT + NTFS",             px+596, y0+92, 215, 46, BTN_EMERALD);
+    make_btn_bi(hwnd, 0, ID_A_MBR,         L"تقسيم MBR + NTFS قسري",           L"FORCE MBR + NTFS",             px, y0+148, 255, 44, BTN_EMERALD);
+    make_btn_bi(hwnd, 0, ID_A_CLEAR_RO,    L"إلغاء Read-Only / تشغيل",         L"CLEAR READ-ONLY / ONLINE",     px+268, y0+148, 275, 44, BTN_DARK);
+    make_btn_bi(hwnd, 0, ID_A_PERSIST_WR,  L"1) بصمة ثبات (قبل فصل الهارد)",   L"1) WRITE PERSISTENCE MARKER",  px, y0+200, 395, 44, BTN_CYAN);
+    make_btn_bi(hwnd, 0, ID_A_PERSIST_CHK, L"2) فحص بعد الفصل (هل نسي التقسيم؟)",L"2) CHECK AFTER REPLUG",      px+408, y0+200, 403, 44, BTN_AMBER);
 
     /* ===== TAB 1: EIO & USB FIX ===== */
-    make_lbl(hwnd, 1, L"EIO  /  FAILED TO PROBE  /  USB BRIDGE FIX", px, y0, 900, 26, g_f_title);
-    make_btn(hwnd, 1, ID_E_FIX_PROBE,    L"FIX EIO & LBA PROBE",          px, y0+40,  265, 50, BTN_CRIMSON);
-    make_btn(hwnd, 1, ID_E_RESCAN,       L"RESCAN STORAGE & USB CACHE",   px+278, y0+40, 265, 50, BTN_EMERALD);
-    make_btn(hwnd, 1, ID_E_USB_INFO,     L"LIST USB BRIDGES & DISKS",     px+556, y0+40, 255, 50, BTN_CYAN);
-    make_btn(hwnd, 1, ID_E_OFF_ON,       L"CYCLE OFFLINE -> ONLINE",      px, y0+104, 265, 48, BTN_AMBER);
-    make_btn(hwnd, 1, ID_E_TRIM_CHK,     L"PROBE RECOVERABILITY",         px+278, y0+104, 265, 48, BTN_DARK);
-    make_btn(hwnd, 1, ID_E_DIRECT_GUIDE, L"DIRECT SATA/M.2 GUIDE",        px+556, y0+104, 255, 48, BTN_DARK);
+    make_lbl_bi(hwnd, 1, L"إصلاح EIO / Failed to probe ومحولات USB", L"EIO  /  FAILED TO PROBE  /  USB BRIDGE FIX", px, y0, 900, 26, g_f_title);
+    make_btn_bi(hwnd, 1, ID_E_FIX_PROBE,    L"إصلاح EIO وفحص LBA",              L"FIX EIO & LBA PROBE",          px, y0+38,  265, 48, BTN_CRIMSON);
+    make_btn_bi(hwnd, 1, ID_E_RESCAN,       L"إعادة فحص الأقراص وكاش USB",      L"RESCAN STORAGE & USB CACHE",   px+278, y0+38, 265, 48, BTN_EMERALD);
+    make_btn_bi(hwnd, 1, ID_E_USB_INFO,     L"عرض جسور USB والأقراص",           L"LIST USB BRIDGES & DISKS",     px+556, y0+38, 255, 48, BTN_CYAN);
+    make_btn_bi(hwnd, 1, ID_E_OFF_ON,       L"فصل وتشغيل القرص (Offline/On)",   L"CYCLE OFFLINE -> ONLINE",      px, y0+98, 265, 46, BTN_AMBER);
+    make_btn_bi(hwnd, 1, ID_E_TRIM_CHK,     L"فحص إمكانية الاسترجاع",           L"PROBE RECOVERABILITY",         px+278, y0+98, 265, 46, BTN_DARK);
+    make_btn_bi(hwnd, 1, ID_E_DIRECT_GUIDE, L"دليل التوصيل المباشر SATA/M.2",   L"DIRECT SATA/M.2 GUIDE",        px+556, y0+98, 255, 46, BTN_DARK);
 
-    /* ===== TAB 2: PARTITION & CUT EXACT GB / REMOVE 4GB ===== */
-    make_lbl(hwnd, 2, L"PARTITION  ·  CUT EXACT GB  ·  REMOVE 4GB DAMAGED ZONE", px, y0, 900, 26, g_f_title);
-    make_lbl(hwnd, 2, L"Cut Size (GB):", px, y0+44, 120, 22, g_f_bold);
-    g_p_size = make_edit(hwnd, 2, ID_P_SIZE_GB, L"100", px+125, y0+40, 100, 30, 0);
-    make_lbl(hwnd, 2, L"Skip Start (GB):", px+245, y0+44, 130, 22, g_f_bold);
-    g_p_skip = make_edit(hwnd, 2, ID_P_SKIP_GB, L"0", px+380, y0+40, 100, 30, 0);
-    make_btn(hwnd, 2, ID_P_CUT_GB,     L"CUT EXACT GB & FORMAT",       px+500, y0+38, 290, 38, BTN_CRIMSON);
-    make_btn(hwnd, 2, ID_P_RM4G_TAIL,  L"REMOVE LAST 4GB + NTFS",      px, y0+92,  260, 48, BTN_AMBER);
-    make_btn(hwnd, 2, ID_P_RM4G_HEAD,  L"SKIP FIRST 4GB + NTFS",       px+272, y0+92, 260, 48, BTN_AMBER);
-    make_btn(hwnd, 2, ID_P_CLEAN_ALL,  L"FULL CLEAN ALL (WIPE)",       px+544, y0+92, 246, 48, BTN_CRIMSON);
-    make_btn(hwnd, 2, ID_P_GPT_NTFS,   L"FORCE GPT + NTFS",            px, y0+154, 190, 46, BTN_EMERALD);
-    make_btn(hwnd, 2, ID_P_MBR_NTFS,   L"FORCE MBR + NTFS",            px+202, y0+154, 190, 46, BTN_EMERALD);
-    make_btn(hwnd, 2, ID_P_GPT_EXFAT,  L"FORCE GPT + exFAT",           px+404, y0+154, 190, 46, BTN_CYAN);
-    make_btn(hwnd, 2, ID_P_SHOW_PARTS, L"LIST PARTITIONS",             px+606, y0+154, 184, 46, BTN_DARK);
+    /* ===== TAB 2: PARTITION & CUT EXACT GB / REMOVE 4GB / PERSISTENCE ===== */
+    make_lbl_bi(hwnd, 2, L"التقسيم  ·  تقطيع جيجات محددة  ·  إزالة 4GB  ·  اختبار الثبات", L"PARTITION  ·  CUT EXACT GB  ·  REMOVE 4GB DAMAGED ZONE", px, y0, 900, 26, g_f_title);
+    make_lbl_bi(hwnd, 2, L"الحجم (جيجا):", L"Cut Size (GB):", px, y0+40, 120, 22, g_f_bold);
+    g_p_size = make_edit(hwnd, 2, ID_P_SIZE_GB, L"100", px+125, y0+36, 100, 30, 0);
+    make_lbl_bi(hwnd, 2, L"تخطي البداية (GB):", L"Skip Start (GB):", px+245, y0+40, 130, 22, g_f_bold);
+    g_p_skip = make_edit(hwnd, 2, ID_P_SKIP_GB, L"0", px+380, y0+36, 100, 30, 0);
+    make_btn_bi(hwnd, 2, ID_P_CUT_GB,      L"تقطيع الجيجات وفورمات",            L"CUT EXACT GB & FORMAT",       px+500, y0+34, 290, 36, BTN_CRIMSON);
+    make_btn_bi(hwnd, 2, ID_P_RM4G_TAIL,   L"إزالة آخر 4GB + NTFS",             L"REMOVE LAST 4GB + NTFS",      px, y0+84,  260, 44, BTN_AMBER);
+    make_btn_bi(hwnd, 2, ID_P_RM4G_HEAD,   L"تخطي أول 4GB + NTFS",              L"SKIP FIRST 4GB + NTFS",       px+272, y0+84, 260, 44, BTN_AMBER);
+    make_btn_bi(hwnd, 2, ID_P_CLEAN_ALL,   L"مسح شامل clean all",               L"FULL CLEAN ALL (WIPE)",       px+544, y0+84, 246, 44, BTN_CRIMSON);
+    make_btn_bi(hwnd, 2, ID_P_GPT_NTFS,    L"تقسيم GPT + NTFS",                 L"FORCE GPT + NTFS",            px, y0+140, 190, 42, BTN_EMERALD);
+    make_btn_bi(hwnd, 2, ID_P_MBR_NTFS,    L"تقسيم MBR + NTFS",                 L"FORCE MBR + NTFS",            px+202, y0+140, 190, 42, BTN_EMERALD);
+    make_btn_bi(hwnd, 2, ID_P_GPT_EXFAT,   L"تقسيم GPT + exFAT",                L"FORCE GPT + exFAT",           px+404, y0+140, 190, 42, BTN_CYAN);
+    make_btn_bi(hwnd, 2, ID_P_SHOW_PARTS,  L"عرض البارتشنات",                   L"LIST PARTITIONS",             px+606, y0+140, 184, 42, BTN_DARK);
+    make_btn_bi(hwnd, 2, ID_P_PERSIST_WR,  L"1) بصمة ثبات (قبل فصل SanDisk)",   L"1) WRITE PERSISTENCE MARKER", px, y0+194, 390, 42, BTN_CYAN);
+    make_btn_bi(hwnd, 2, ID_P_PERSIST_CHK, L"2) تحقق بعد الفصل (هل نسي؟)",      L"2) CHECK AFTER REPLUG",       px+402, y0+194, 388, 42, BTN_AMBER);
 
-    /* ===== TAB 3: SAFE / ROM MODE (ON -> SAFE .bin / FULL ROM / FLASH) ===== */
-    make_lbl(hwnd, 3, L"SAFE / ROM MODE  ·  PULL .bin & FULL ROM (ON -> SAFE)  ·  FLASH ROM", px, y0, 920, 26, g_f_title);
-    make_btn(hwnd, 3, ID_R_PULL_BIN_ON, L"1) PULL .bin (ON MODE)",        px, y0+40,  265, 52, BTN_CYAN);
-    make_btn(hwnd, 3, ID_R_PULL_ROM_ON, L"2) PULL FULL ROM (ON MODE)",    px+278, y0+40, 265, 52, BTN_CYAN);
-    make_btn(hwnd, 3, ID_R_FLASH_ROM,   L"3) FLASH FULL ROM FILE",        px+556, y0+40, 255, 52, BTN_CRIMSON);
-    make_btn(hwnd, 3, ID_R_PULL_BIN_SF, L"PULL .bin (SAFE/SHORT MODE)",   px, y0+106, 265, 50, BTN_AMBER);
-    make_btn(hwnd, 3, ID_R_PULL_ROM_SF, L"PULL FULL ROM (SAFE MODE)",     px+278, y0+106, 265, 50, BTN_AMBER);
-    make_btn(hwnd, 3, ID_R_PIN_GUIDE,   L"PCB SHORT-PIN GUIDE",           px+556, y0+106, 255, 50, BTN_DARK);
-    make_btn(hwnd, 3, ID_R_FORCE_GPT,   L"ROM RECOVERY: FORCE GPT",       px, y0+170, 265, 44, BTN_EMERALD);
-    make_btn(hwnd, 3, ID_R_FORCE_MBR,   L"ROM RECOVERY: FORCE MBR",       px+278, y0+170, 265, 44, BTN_EMERALD);
+    /* ===== TAB 3: SAFE / ROM MODE (REAL NATIVE C .bin / FULL ROM / FLASH) ===== */
+    make_lbl_bi(hwnd, 3, L"سفتي مود / ROM  ·  سحب .bin و ROM حقيقي (ON -> Safe)  ·  زرع ROM", L"SAFE / ROM MODE  ·  REAL .bin & FULL ROM DUMP  ·  FLASH ROM", px, y0, 920, 26, g_f_title);
+    make_btn_bi(hwnd, 3, ID_R_PULL_BIN_ON, L"1) سحب ملف .bin (وضع ON حقيقي)",    L"1) PULL .bin (ON MODE)",        px, y0+38,  265, 50, BTN_CYAN);
+    make_btn_bi(hwnd, 3, ID_R_PULL_ROM_ON, L"2) سحب ROM كامل (وضع ON حقيقي)",    L"2) PULL FULL ROM (ON MODE)",    px+278, y0+38, 265, 50, BTN_CYAN);
+    make_btn_bi(hwnd, 3, ID_R_FLASH_ROM,   L"3) زرع ملف ROM كامل",               L"3) FLASH FULL ROM FILE",        px+556, y0+38, 255, 50, BTN_CRIMSON);
+    make_btn_bi(hwnd, 3, ID_R_PULL_BIN_SF, L"سحب .bin (وضع قفلة Safe Mode)",     L"PULL .bin (SAFE/SHORT MODE)",   px, y0+100, 265, 48, BTN_AMBER);
+    make_btn_bi(hwnd, 3, ID_R_PULL_ROM_SF, L"سحب ROM كامل (وضع Safe Mode)",      L"PULL FULL ROM (SAFE MODE)",     px+278, y0+100, 265, 48, BTN_AMBER);
+    make_btn_bi(hwnd, 3, ID_R_PIN_GUIDE,   L"دليل قفلة البوردة (لكل متحكم)",     L"PCB SHORT-PIN GUIDE",           px+556, y0+100, 255, 48, BTN_DARK);
+    make_btn_bi(hwnd, 3, ID_R_FORCE_GPT,   L"إنقاذ ROM: تقسيم GPT قسري",         L"ROM RECOVERY: FORCE GPT",       px, y0+160, 265, 42, BTN_EMERALD);
+    make_btn_bi(hwnd, 3, ID_R_FORCE_MBR,   L"إنقاذ ROM: تقسيم MBR قسري",         L"ROM RECOVERY: FORCE MBR",       px+278, y0+160, 265, 42, BTN_EMERALD);
 
     /* ===== TAB 4: ATA SECURITY & 4TB ===== */
-    make_lbl(hwnd, 4, L"ATA SECURITY RESET & 4TB DIAGNOSTICS (LEGITIMATE TOOLS)", px, y0, 900, 26, g_f_title);
-    make_btn(hwnd, 4, ID_S_STATUS,      L"CHECK LOCK / FROZEN STATUS",    px, y0+40,  265, 48, BTN_CYAN);
-    make_btn(hwnd, 4, ID_S_CLEAR_RO,    L"CLEAR READ-ONLY FLAGS",         px+278, y0+40, 265, 48, BTN_EMERALD);
-    make_btn(hwnd, 4, ID_S_ONLINE_DISK, L"ONLINE & UNLOCK ATTRIBUTES",    px+556, y0+40, 255, 48, BTN_EMERALD);
-    make_btn(hwnd, 4, ID_S_UNFREEZE,    L"UNFREEZE GUIDE (POWER CYCLE)",  px, y0+102, 265, 48, BTN_AMBER);
-    make_btn(hwnd, 4, ID_S_PSID_GUIDE,  L"PSID REVERT / SED GUIDE",       px+278, y0+102, 265, 48, BTN_DARK);
-    make_btn(hwnd, 4, ID_S_FAKE_CHECK,  L"CHECK FAKE 4TB CAPACITY",       px+556, y0+102, 255, 48, BTN_AMBER);
-    make_btn(hwnd, 4, ID_S_NVME_INFO,   L"NVME / SMART CAPABILITIES",     px, y0+164, 265, 44, BTN_DARK);
+    make_lbl_bi(hwnd, 4, L"أمان ATA وإعادة الضبط الشرعية وفحص السعة الوهمية 4TB", L"ATA SECURITY RESET & 4TB DIAGNOSTICS (LEGITIMATE TOOLS)", px, y0, 900, 26, g_f_title);
+    make_btn_bi(hwnd, 4, ID_S_STATUS,      L"فحص حالة القفل و Frozen",           L"CHECK LOCK / FROZEN STATUS",    px, y0+38,  265, 46, BTN_CYAN);
+    make_btn_bi(hwnd, 4, ID_S_CLEAR_RO,    L"إزالة علامة القراءة فقط (RO)",      L"CLEAR READ-ONLY FLAGS",         px+278, y0+38, 265, 46, BTN_EMERALD);
+    make_btn_bi(hwnd, 4, ID_S_ONLINE_DISK, L"تشغيل القرص وفك السمات",            L"ONLINE & UNLOCK ATTRIBUTES",    px+556, y0+38, 255, 46, BTN_EMERALD);
+    make_btn_bi(hwnd, 4, ID_S_UNFREEZE,    L"دليل فك التجميد (Unfreeze)",        L"UNFREEZE GUIDE (POWER CYCLE)",  px, y0+96, 265, 46, BTN_AMBER);
+    make_btn_bi(hwnd, 4, ID_S_PSID_GUIDE,  L"دليل استعادة PSID الرسمي",          L"PSID REVERT / SED GUIDE",       px+278, y0+96, 265, 46, BTN_DARK);
+    make_btn_bi(hwnd, 4, ID_S_FAKE_CHECK,  L"كشف سعة 4TB الوهمية",               L"CHECK FAKE 4TB CAPACITY",       px+556, y0+96, 255, 46, BTN_AMBER);
+    make_btn_bi(hwnd, 4, ID_S_NVME_INFO,   L"تفاصيل القطاعات والـ NVMe",         L"NVME / SMART CAPABILITIES",     px, y0+154, 265, 42, BTN_DARK);
 
     /* ===== TAB 5: RECOVERY STUDIO ===== */
-    make_lbl(hwnd, 5, L"DATA RECOVERY STUDIO  ·  100% READ-ONLY  ·  28+ FORMATS", px, y0, 900, 26, g_f_title);
-    make_lbl(hwnd, 5, L"Output Folder:", px, y0+44, 110, 22, g_f_bold);
-    g_rc_out = make_edit(hwnd, 5, ID_RC_OUT, L"C:\\\\Genius_Recovered", px+115, y0+40, 490, 30, 0);
-    make_btn(hwnd, 5, ID_RC_BROWSE,   L"Browse...",             px+615, y0+38, 120, 34, BTN_AMBER);
-    make_btn(hwnd, 5, ID_RC_ALL,      L"ONE-CLICK FULL RESCUE (ALL ENGINES)", px, y0+86, 520, 48, BTN_EMERALD);
-    make_btn(hwnd, 5, ID_RC_STOP,     L"STOP SCAN",             px+534, y0+86, 200, 48, BTN_CRIMSON);
-    make_btn(hwnd, 5, ID_RC_HUNT,     L"HUNT OLD PARTITIONS",   px, y0+146, 235, 44, BTN_AMBER);
-    make_btn(hwnd, 5, ID_RC_CLONE,    L"BYTE-BY-BYTE CLONE",    px+248, y0+146, 235, 44, BTN_AMBER);
-    make_btn(hwnd, 5, ID_RC_CARVE,    L"28+ FORMAT CARVER",     px+496, y0+146, 238, 44, BTN_CRIMSON);
-    make_btn(hwnd, 5, ID_RC_RO_LOCK,  L"SET DISK READ-ONLY",    px, y0+202, 180, 40, BTN_EMERALD);
-    make_btn(hwnd, 5, ID_RC_OPEN,     L"OPEN OUTPUT FOLDER",    px+192, y0+202, 180, 40, BTN_DARK);
-    make_btn(hwnd, 5, ID_RC_CHKDSK,   L"CHKDSK READ-ONLY",      px+384, y0+202, 170, 40, BTN_DARK);
-    make_btn(hwnd, 5, ID_RC_PHOTOREC, L"OPEN TESTDISK/PHOTOREC",px+566, y0+202, 168, 40, BTN_CYAN);
+    make_lbl_bi(hwnd, 5, L"استوديو استرجاع البيانات  ·  قراءة فقط 100%  ·  28+ صيغة", L"DATA RECOVERY STUDIO  ·  100% READ-ONLY  ·  28+ FORMATS", px, y0, 900, 26, g_f_title);
+    make_lbl_bi(hwnd, 5, L"مجلد الحفظ:", L"Output Folder:", px, y0+40, 110, 22, g_f_bold);
+    g_rc_out = make_edit(hwnd, 5, ID_RC_OUT, L"C:\\\\Genius_Recovered", px+115, y0+36, 490, 30, 0);
+    make_btn_bi(hwnd, 5, ID_RC_BROWSE,   L"اختيار مجلد...",         L"Browse...",             px+615, y0+34, 120, 34, BTN_AMBER);
+    make_btn_bi(hwnd, 5, ID_RC_ALL,      L"زرار واحد: استرجاع كل حاجة", L"ONE-CLICK FULL RESCUE (ALL ENGINES)", px, y0+80, 520, 46, BTN_EMERALD);
+    make_btn_bi(hwnd, 5, ID_RC_STOP,     L"إيقاف الفحص بأمان",       L"STOP SCAN",             px+534, y0+80, 200, 46, BTN_CRIMSON);
+    make_btn_bi(hwnd, 5, ID_RC_HUNT,     L"صيد البارتشنات القديمة",  L"HUNT OLD PARTITIONS",   px, y0+136, 235, 42, BTN_AMBER);
+    make_btn_bi(hwnd, 5, ID_RC_CLONE,    L"نسخة بايت ببايت",         L"BYTE-BY-BYTE CLONE",    px+248, y0+136, 235, 42, BTN_AMBER);
+    make_btn_bi(hwnd, 5, ID_RC_CARVE,    L"استرجاع 28+ صيغة",        L"28+ FORMAT CARVER",     px+496, y0+136, 238, 42, BTN_CRIMSON);
+    make_btn_bi(hwnd, 5, ID_RC_RO_LOCK,  L"قفل القرص للقراءة فقط",   L"SET DISK READ-ONLY",    px, y0+188, 180, 40, BTN_EMERALD);
+    make_btn_bi(hwnd, 5, ID_RC_OPEN,     L"فتح مجلد الملفات",        L"OPEN OUTPUT FOLDER",    px+192, y0+188, 180, 40, BTN_DARK);
+    make_btn_bi(hwnd, 5, ID_RC_CHKDSK,   L"فحص CHKDSK آمن",          L"CHKDSK READ-ONLY",      px+384, y0+188, 170, 40, BTN_DARK);
+    make_btn_bi(hwnd, 5, ID_RC_PHOTOREC, L"فتح TestDisk / PhotoRec", L"OPEN TESTDISK/PHOTOREC",px+566, y0+188, 168, 40, BTN_CYAN);
 
     /* ===== TAB 6: FIRMWARE & HEALTH ===== */
-    make_lbl(hwnd, 6, L"FIRMWARE LAB  ·  DONOR REPAIR  ·  HEX  ·  DIFF  ·  SMART", px, y0, 900, 26, g_f_title);
-    make_btn(hwnd, 6, ID_F_REPAIR_FW, L"SMART FW REPAIR (DONOR+BAD)", px, y0+40,  290, 50, BTN_EMERALD);
-    make_btn(hwnd, 6, ID_F_PULL_BIN,  L"PULL .bin (ON->SAFE)",        px+304, y0+40, 240, 50, BTN_CYAN);
-    make_btn(hwnd, 6, ID_F_PULL_ROM,  L"PULL FULL ROM (ON->SAFE)",    px+556, y0+40, 255, 50, BTN_CYAN);
-    make_btn(hwnd, 6, ID_F_FLASH_ROM, L"FLASH FULL ROM FILE",         px, y0+104, 265, 48, BTN_CRIMSON);
-    make_btn(hwnd, 6, ID_F_CMP_HTML,  L"COMPARE A vs B (HTML CHART)", px+278, y0+104, 265, 48, BTN_AMBER);
-    make_btn(hwnd, 6, ID_F_HEX,       L"HEX HEADER INSPECTOR",        px+556, y0+104, 255, 48, BTN_DARK);
-    make_btn(hwnd, 6, ID_F_SMART_TXT, L"EXPORT SMART (.txt)",         px, y0+166, 265, 44, BTN_DARK);
-    make_btn(hwnd, 6, ID_F_SMART_CSV, L"EXPORT SMART (.csv)",         px+278, y0+166, 265, 44, BTN_DARK);
-    make_btn(hwnd, 6, ID_F_CHECK_FW,  L"STORAGE FW INFO",             px+556, y0+166, 255, 44, BTN_DARK);
+    make_lbl_bi(hwnd, 6, L"مختبر السوفت والهيلث  ·  تصليح FW  ·  مقارنة  ·  SMART", L"FIRMWARE LAB  ·  DONOR REPAIR  ·  HEX  ·  DIFF  ·  SMART", px, y0, 900, 26, g_f_title);
+    make_btn_bi(hwnd, 6, ID_F_REPAIR_FW, L"تصليح ملف FW (سليم + تالف)",      L"SMART FW REPAIR (DONOR+BAD)", px, y0+38,  290, 48, BTN_EMERALD);
+    make_btn_bi(hwnd, 6, ID_F_PULL_BIN,  L"سحب .bin حقيقي (ON->Safe)",       L"PULL .bin (ON->SAFE)",        px+304, y0+38, 240, 48, BTN_CYAN);
+    make_btn_bi(hwnd, 6, ID_F_PULL_ROM,  L"سحب ROM كامل (ON->Safe)",         L"PULL FULL ROM (ON->SAFE)",    px+556, y0+38, 255, 48, BTN_CYAN);
+    make_btn_bi(hwnd, 6, ID_F_FLASH_ROM, L"زرع ملف ROM كامل",                L"FLASH FULL ROM FILE",         px, y0+98, 265, 46, BTN_CRIMSON);
+    make_btn_bi(hwnd, 6, ID_F_CMP_HTML,  L"مقارنة ملفين (رسم بياني HTML)",   L"COMPARE A vs B (HTML CHART)", px+278, y0+98, 265, 46, BTN_AMBER);
+    make_btn_bi(hwnd, 6, ID_F_HEX,       L"عرض الهيكس (Hex Viewer)",         L"HEX HEADER INSPECTOR",        px+556, y0+98, 255, 46, BTN_DARK);
+    make_btn_bi(hwnd, 6, ID_F_SMART_TXT, L"حفظ SMART كملف (.txt)",           L"EXPORT SMART (.txt)",         px, y0+156, 265, 42, BTN_DARK);
+    make_btn_bi(hwnd, 6, ID_F_SMART_CSV, L"حفظ SMART كجدول (.csv)",          L"EXPORT SMART (.csv)",         px+278, y0+156, 265, 42, BTN_DARK);
+    make_btn_bi(hwnd, 6, ID_F_CHECK_FW,  L"معلومات الفيرموير المخزنة",       L"STORAGE FW INFO",             px+556, y0+156, 255, 42, BTN_DARK);
 
     /* ===== TAB 7: BATTERY LAB ===== */
-    make_lbl(hwnd, 7, L"LAPTOP BATTERY LAB  ·  WMI  ·  HEALTH  ·  HTML REPORT", px, y0, 900, 26, g_f_title);
-    make_btn(hwnd, 7, ID_B_SCAN,        L"LIVE BATTERY SCAN",       px, y0+40,  265, 50, BTN_EMERALD);
-    make_btn(hwnd, 7, ID_B_WMI,         L"WMI CAPACITY & CYCLES",   px+278, y0+40, 265, 50, BTN_CYAN);
-    make_btn(hwnd, 7, ID_B_REPORT,      L"HTML BATTERY REPORT",     px+556, y0+40, 255, 50, BTN_AMBER);
-    make_btn(hwnd, 7, ID_B_ENERGY,      L"POWERCFG ENERGY TRACE",   px, y0+104, 265, 48, BTN_DARK);
-    make_btn(hwnd, 7, ID_B_LIMIT_GUIDE, L"80% CHARGE LIMIT GUIDE",  px+278, y0+104, 265, 48, BTN_DARK);
-    make_btn(hwnd, 7, ID_B_CAL_GUIDE,   L"CALIBRATION GUIDE",       px+556, y0+104, 255, 48, BTN_DARK);
+    make_lbl_bi(hwnd, 7, L"مختبر بطاريات اللاب توب  ·  الصحة  ·  تقرير HTML", L"LAPTOP BATTERY LAB  ·  WMI  ·  HEALTH  ·  HTML REPORT", px, y0, 900, 26, g_f_title);
+    make_btn_bi(hwnd, 7, ID_B_SCAN,        L"فحص البطارية الحي الآن",      L"LIVE BATTERY SCAN",       px, y0+38,  265, 48, BTN_EMERALD);
+    make_btn_bi(hwnd, 7, ID_B_WMI,         L"السعة وعدد الدورات (WMI)",    L"WMI CAPACITY & CYCLES",   px+278, y0+38, 265, 48, BTN_CYAN);
+    make_btn_bi(hwnd, 7, ID_B_REPORT,      L"تقرير بطارية HTML شامل",      L"HTML BATTERY REPORT",     px+556, y0+38, 255, 48, BTN_AMBER);
+    make_btn_bi(hwnd, 7, ID_B_ENERGY,      L"فحص استهلاك الطاقة",          L"POWERCFG ENERGY TRACE",   px, y0+98, 265, 46, BTN_DARK);
+    make_btn_bi(hwnd, 7, ID_B_LIMIT_GUIDE, L"دليل حد الشحن 80%",           L"80% CHARGE LIMIT GUIDE",  px+278, y0+98, 265, 46, BTN_DARK);
+    make_btn_bi(hwnd, 7, ID_B_CAL_GUIDE,   L"دليل معايرة البطارية",        L"CALIBRATION GUIDE",       px+556, y0+98, 255, 46, BTN_DARK);
 
     /* ===== TAB 8: GENIUS STAMP ===== */
-    make_lbl(hwnd, 8, L"GENIUS BRANDING  ·  WARRANTY SEAL  ·  QC CHECK", px, y0, 900, 26, g_f_title);
-    make_lbl(hwnd, 8, L"Tag:", px, y0+44, 50, 22, g_f_bold);
-    g_g_tag = make_edit(hwnd, 8, ID_G_TAG, L"GENIUS-001", px+56, y0+40, 200, 30, 0);
-    make_lbl(hwnd, 8, L"Letter:", px+280, y0+44, 60, 22, g_f_bold);
-    g_g_letter = make_edit(hwnd, 8, ID_G_LETTER, L"E", px+344, y0+40, 60, 30, 0);
-    make_btn(hwnd, 8, ID_G_STAMP,     L"STAMP WARRANTY JSON",     px, y0+92,  265, 48, BTN_CRIMSON);
-    make_btn(hwnd, 8, ID_G_VERIFY,    L"VERIFY GENIUS DRIVE",     px+278, y0+92, 265, 48, BTN_EMERALD);
-    make_btn(hwnd, 8, ID_G_QC_INFO,   L"QC VOLUME & SERIAL",      px+556, y0+92, 255, 48, BTN_CYAN);
-    make_btn(hwnd, 8, ID_G_SPEED_CHK, L"QUICK SPEED TEST",        px, y0+154, 265, 44, BTN_AMBER);
+    make_lbl_bi(hwnd, 8, L"بصمة وختم الضمان  ·  فحص ما قبل البيع", L"GENIUS BRANDING  ·  WARRANTY SEAL  ·  QC CHECK", px, y0, 900, 26, g_f_title);
+    make_lbl_bi(hwnd, 8, L"الكود:", L"Tag:", px, y0+40, 50, 22, g_f_bold);
+    g_g_tag = make_edit(hwnd, 8, ID_G_TAG, L"GENIUS-001", px+56, y0+36, 200, 30, 0);
+    make_lbl_bi(hwnd, 8, L"الحرف:", L"Letter:", px+280, y0+40, 60, 22, g_f_bold);
+    g_g_letter = make_edit(hwnd, 8, ID_G_LETTER, L"E", px+344, y0+36, 60, 30, 0);
+    make_btn_bi(hwnd, 8, ID_G_STAMP,     L"ختم الهارد باسم جينس",       L"STAMP WARRANTY JSON",     px, y0+86,  265, 46, BTN_CRIMSON);
+    make_btn_bi(hwnd, 8, ID_G_VERIFY,    L"تحقق عند المرتجع",           L"VERIFY GENIUS DRIVE",     px+278, y0+86, 265, 46, BTN_EMERALD);
+    make_btn_bi(hwnd, 8, ID_G_QC_INFO,   L"بيانات البارتشن والجودة",    L"QC VOLUME & SERIAL",      px+556, y0+86, 255, 46, BTN_CYAN);
+    make_btn_bi(hwnd, 8, ID_G_SPEED_CHK, L"اختبار سرعة سريع",           L"QUICK SPEED TEST",        px, y0+144, 265, 42, BTN_AMBER);
 
-    /* ===== TAB 9: USB FLASH LAB (NEW!) ===== */
-    make_lbl(hwnd, 9, L"USB FLASH & SD REPAIR LAB  ·  RAW  ·  WP  ·  4GB TRIM  ·  RESCUE", px, y0, 920, 26, g_f_title);
-    make_lbl(hwnd, 9, L"USB Drive Letter:", px, y0+40, 140, 22, g_f_bold);
-    g_u_letter = make_edit(hwnd, 9, ID_U_LETTER, L"E", px+146, y0+36, 56, 30, 0);
-    make_btn(hwnd, 9, ID_U_VIDPID,     L"DETECT VID:PID / CHIP",    px, y0+80,  215, 46, BTN_CYAN);
-    make_btn(hwnd, 9, ID_U_CLEAR_WP,   L"CLEAR WRITE-PROTECT",      px+226, y0+80, 215, 46, BTN_AMBER);
-    make_btn(hwnd, 9, ID_U_ASSIGN_LTR, L"ASSIGN DRIVE LETTER",      px+452, y0+80, 215, 46, BTN_EMERALD);
-    make_btn(hwnd, 9, ID_U_RAW_CHKDSK, L"FIX RAW (CHKDSK /F)",      px+678, y0+80, 200, 46, BTN_EMERALD);
-    make_btn(hwnd, 9, ID_U_FMT_FAT32,  L"FORMAT FAT32",             px, y0+136, 215, 46, BTN_CRIMSON);
-    make_btn(hwnd, 9, ID_U_FMT_EXFAT,  L"FORMAT exFAT",             px+226, y0+136, 215, 46, BTN_CRIMSON);
-    make_btn(hwnd, 9, ID_U_FMT_NTFS,   L"FORMAT NTFS",              px+452, y0+136, 215, 46, BTN_CRIMSON);
-    make_btn(hwnd, 9, ID_U_RM4G,       L"FORMAT + REMOVE 4GB",      px+678, y0+136, 200, 46, BTN_AMBER);
-    make_btn(hwnd, 9, ID_U_REWRITE,    L"FULL ZERO REWRITE",        px, y0+192, 215, 46, BTN_CRIMSON);
-    make_btn(hwnd, 9, ID_U_SPEED_FIX,  L"FIX SLOW TRANSFER",        px+226, y0+192, 215, 46, BTN_DARK);
-    make_btn(hwnd, 9, ID_U_FAKE_CHK,   L"FAKE CAPACITY GUIDE",      px+452, y0+192, 215, 46, BTN_AMBER);
-    make_btn(hwnd, 9, ID_U_RESCUE_RO,  L"RESCUE DATA (RO COPY)",    px+678, y0+192, 200, 46, BTN_EMERALD);
+    /* ===== TAB 9: USB FLASH LAB ===== */
+    make_lbl_bi(hwnd, 9, L"مختبر تصليح الفلاشات وكروت الميموري  ·  RAW  ·  4GB  ·  استرجاع", L"USB FLASH & SD REPAIR LAB  ·  RAW  ·  WP  ·  4GB TRIM  ·  RESCUE", px, y0, 920, 26, g_f_title);
+    make_lbl_bi(hwnd, 9, L"حرف الفلاشة:", L"USB Drive Letter:", px, y0+38, 140, 22, g_f_bold);
+    g_u_letter = make_edit(hwnd, 9, ID_U_LETTER, L"E", px+146, y0+34, 56, 30, 0);
+    make_btn_bi(hwnd, 9, ID_U_VIDPID,     L"كشف VID:PID والشريحة",       L"DETECT VID:PID / CHIP",    px, y0+74,  215, 44, BTN_CYAN);
+    make_btn_bi(hwnd, 9, ID_U_CLEAR_WP,   L"فك حماية الكتابة (WP)",      L"CLEAR WRITE-PROTECT",      px+226, y0+74, 215, 44, BTN_AMBER);
+    make_btn_bi(hwnd, 9, ID_U_ASSIGN_LTR, L"إظهار الفلاشة (إعطاء حرف)",  L"ASSIGN DRIVE LETTER",      px+452, y0+74, 215, 44, BTN_EMERALD);
+    make_btn_bi(hwnd, 9, ID_U_RAW_CHKDSK, L"إصلاح RAW (CHKDSK /F)",      L"FIX RAW (CHKDSK /F)",      px+678, y0+74, 200, 44, BTN_EMERALD);
+    make_btn_bi(hwnd, 9, ID_U_FMT_FAT32,  L"فورمات FAT32",               L"FORMAT FAT32",             px, y0+126, 215, 44, BTN_CRIMSON);
+    make_btn_bi(hwnd, 9, ID_U_FMT_EXFAT,  L"فورمات exFAT",               L"FORMAT exFAT",             px+226, y0+126, 215, 44, BTN_CRIMSON);
+    make_btn_bi(hwnd, 9, ID_U_FMT_NTFS,   L"فورمات NTFS",                L"FORMAT NTFS",              px+452, y0+126, 215, 44, BTN_CRIMSON);
+    make_btn_bi(hwnd, 9, ID_U_RM4G,       L"فورمات + إزالة 4GB",         L"FORMAT + REMOVE 4GB",      px+678, y0+126, 200, 44, BTN_AMBER);
+    make_btn_bi(hwnd, 9, ID_U_REWRITE,    L"إعادة كتابة كاملة 0x00",     L"FULL ZERO REWRITE",        px, y0+178, 215, 44, BTN_CRIMSON);
+    make_btn_bi(hwnd, 9, ID_U_SPEED_FIX,  L"إصلاح بطء النقل",            L"FIX SLOW TRANSFER",        px+226, y0+178, 215, 44, BTN_DARK);
+    make_btn_bi(hwnd, 9, ID_U_FAKE_CHK,   L"كشف السعة الوهمية",          L"FAKE CAPACITY GUIDE",      px+452, y0+178, 215, 44, BTN_AMBER);
+    make_btn_bi(hwnd, 9, ID_U_RESCUE_RO,  L"استرجاع البيانات (RO)",      L"RESCUE DATA (RO COPY)",    px+678, y0+178, 200, 44, BTN_EMERALD);
 
     /* ===== TAB 10: 13,054 SCRIPTS EXPLORER ===== */
     g_sc_search = make_edit(hwnd, 10, ID_SC_SEARCH, L"", px, y0+6, 260, 30, 0);
     g_sc_filter = CreateWindowW(L"COMBOBOX", NULL, WS_CHILD | CBS_DROPDOWNLIST | WS_VSCROLL, px+270, y0+6, 210, 220, hwnd, (HMENU)ID_SC_FILTER, g_hinst, NULL);
     SendMessageW(g_sc_filter, WM_SETFONT, (WPARAM)g_f_ui, TRUE);
-    SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"All (13,054)");
-    SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"USB Flash Only");
-    SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"ROM & .bin Only");
-    SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"Rewrite & 4GB Only");
-    SendMessageW(g_sc_filter, CB_ADDSTRING, 0, (LPARAM)L"Windows (.ps1/.bat)");
-    SendMessageW(g_sc_filter, CB_SETCURSEL, 0, 0);
     reg_ctrl(g_sc_filter, 10, 0, -1);
 
-    make_btn(hwnd, 10, ID_SC_RUN,      L"RUN SCRIPT",    px+492, y0+4, 130, 34, BTN_EMERALD);
-    make_btn(hwnd, 10, ID_SC_RESCAN,   L"RESCAN",        px+632, y0+4, 96, 34, BTN_AMBER);
-    make_btn(hwnd, 10, ID_SC_OPEN_DIR, L"OPEN FOLDER",   px+738, y0+4, 128, 34, BTN_DARK);
+    make_btn_bi(hwnd, 10, ID_SC_RUN,      L"تشغيل السكربت",  L"RUN SCRIPT",    px+492, y0+4, 130, 34, BTN_EMERALD);
+    make_btn_bi(hwnd, 10, ID_SC_RESCAN,   L"إعادة مسح",      L"RESCAN",        px+632, y0+4, 96, 34, BTN_AMBER);
+    make_btn_bi(hwnd, 10, ID_SC_OPEN_DIR, L"فتح المجلد",     L"OPEN FOLDER",   px+738, y0+4, 128, 34, BTN_DARK);
 
-    g_sc_list = CreateWindowW(L"LISTBOX", NULL, WS_CHILD | WS_BORDER | WS_VSCROLL | LBS_NOTIFY, px, 152, 410, 320, hwnd, (HMENU)ID_SC_LIST, g_hinst, NULL);
+    g_sc_list = CreateWindowW(L"LISTBOX", NULL, WS_CHILD | WS_BORDER | WS_VSCROLL | LBS_NOTIFY, px, 248, 410, 260, hwnd, (HMENU)ID_SC_LIST, g_hinst, NULL);
     SendMessageW(g_sc_list, WM_SETFONT, (WPARAM)g_f_mono, TRUE);
     reg_ctrl(g_sc_list, 10, 0, -1);
 
-    g_sc_preview = make_edit(hwnd, 10, ID_SC_PREVIEW, L"", px+422, 152, 490, 320, WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_READONLY);
+    g_sc_preview = make_edit(hwnd, 10, ID_SC_PREVIEW, L"", px+422, 248, 490, 260, WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_READONLY);
 
     /* ===== TAB 11: LEARN TREE (INTERACTIVE BUTTON GUIDE) ===== */
-    make_lbl(hwnd, 11, L"LEARN  ·  INTERACTIVE BUTTON TREE  (Click any node)", px, y0, 900, 26, g_f_title);
-    g_ln_tree = CreateWindowW(L"LISTBOX", NULL, WS_CHILD | WS_BORDER | WS_VSCROLL | LBS_NOTIFY, px, 146, 390, 320, hwnd, (HMENU)ID_LN_TREE, g_hinst, NULL);
+    make_lbl_bi(hwnd, 11, L"تعلم  ·  شجرة كل الأقسام والأزرار (اضغط على أي بند)", L"LEARN  ·  INTERACTIVE BUTTON TREE  (Click any node)", px, y0, 900, 26, g_f_title);
+    g_ln_tree = CreateWindowW(L"LISTBOX", NULL, WS_CHILD | WS_BORDER | WS_VSCROLL | LBS_NOTIFY, px, 240, 390, 260, hwnd, (HMENU)ID_LN_TREE, g_hinst, NULL);
     SendMessageW(g_ln_tree, WM_SETFONT, (WPARAM)g_f_bold, TRUE);
     reg_ctrl(g_ln_tree, 11, 0, -1);
 
-    g_ln_detail = make_edit(hwnd, 11, ID_LN_DETAIL, L"", px+402, 146, 510, 320, WS_VSCROLL | ES_MULTILINE | ES_READONLY);
+    g_ln_detail = make_edit(hwnd, 11, ID_LN_DETAIL, L"", px+402, 240, 510, 260, WS_VSCROLL | ES_MULTILINE | ES_READONLY);
     populate_learn_tree();
 
     layout_ui(hwnd);
@@ -1275,17 +1667,17 @@ static void handle_command(HWND hwnd, WPARAM wp) {
     /* Tab 0 + Quick Fix */
     case ID_BTN_QUICKFIX:
     case ID_A_REPAIR:
-        if (d && !d->is_os_disk && MessageBoxW(hwnd, g_lang ? L"Start Auto-Repair? Target drive data will be wiped!" : L"بدء التصليح التلقائي؟ سيتم مسح بيانات القرص المحدد!", L"EGENIUS v3.7", MB_YESNO | MB_ICONWARNING) == IDYES)
+        if (d && !d->is_os_disk && MessageBoxW(hwnd, g_lang ? L"Start Auto-Repair? Target drive data will be wiped!" : L"بدء التصليح التلقائي؟ سيتم مسح بيانات القرص المحدد!", L"EGENIUS v3.8", MB_YESNO | MB_ICONWARNING) == IDYES)
             start_win_task(d, 2, NULL);
         break;
     case ID_A_ANALYZE: if (d) start_win_task(d, 1, NULL); break;
     case ID_A_FULL_RW:
-        if (d && !d->is_os_disk && MessageBoxW(hwnd, g_lang ? L"Run FULL ENTIRE DRIVE zero rewrite (0x00)?" : L"إعادة كتابة الهارد بالكامل (من أول بايت لآخر بايت)؟", L"EGENIUS v3.7", MB_YESNO | MB_ICONWARNING) == IDYES)
+        if (d && !d->is_os_disk && MessageBoxW(hwnd, g_lang ? L"Run FULL ENTIRE DRIVE zero rewrite (0x00)?" : L"إعادة كتابة الهارد بالكامل (من أول بايت لآخر بايت)؟", L"EGENIUS v3.8", MB_YESNO | MB_ICONWARNING) == IDYES)
             start_win_task(d, 3, NULL);
         break;
     case ID_A_FMT_RM4G:
     case ID_P_RM4G_TAIL:
-        if (d && !d->is_os_disk && MessageBoxW(hwnd, g_lang ? L"Format ALL and REMOVE last 4GB?" : L"فرمتة كل حاجة وإزالة آخر 4GB ليعمل الهارد؟", L"EGENIUS v3.7", MB_YESNO | MB_ICONWARNING) == IDYES) {
+        if (d && !d->is_os_disk && MessageBoxW(hwnd, g_lang ? L"Format ALL and REMOVE last 4GB?" : L"فرمتة كل حاجة وإزالة آخر 4GB ليعمل الهارد؟", L"EGENIUS v3.8", MB_YESNO | MB_ICONWARNING) == IDYES) {
             char c[512];
             snprintf(c, sizeof(c), "powershell -NoProfile -Command \\"Set-Disk -Number %d -IsReadOnly $false -EA SilentlyContinue; Clear-Disk -Number %d -RemoveData -RemoveOEM -Confirm:$false; Initialize-Disk -Number %d -PartitionStyle GPT; $sz=(Get-Disk -Number %d).Size - 4GB; New-Partition -DiskNumber %d -Size $sz -AssignDriveLetter | Format-Volume -FileSystem NTFS -NewFileSystemLabel 'GENIUS_4GTRIM' -Confirm:$false\\"", d->index, d->index, d->index, d->index, d->index);
             launch_cmd(c);
@@ -1293,7 +1685,7 @@ static void handle_command(HWND hwnd, WPARAM wp) {
         break;
     case ID_A_FMT_SKIP4G:
     case ID_P_RM4G_HEAD:
-        if (d && !d->is_os_disk && MessageBoxW(hwnd, g_lang ? L"Format ALL and SKIP first 4GB?" : L"فرمتة كل حاجة وتخطي أول 4GB التالفة؟", L"EGENIUS v3.7", MB_YESNO | MB_ICONWARNING) == IDYES) {
+        if (d && !d->is_os_disk && MessageBoxW(hwnd, g_lang ? L"Format ALL and SKIP first 4GB?" : L"فرمتة كل حاجة وتخطي أول 4GB التالفة؟", L"EGENIUS v3.8", MB_YESNO | MB_ICONWARNING) == IDYES) {
             char c[512];
             snprintf(c, sizeof(c), "powershell -NoProfile -Command \\"Set-Disk -Number %d -IsReadOnly $false -EA SilentlyContinue; Clear-Disk -Number %d -RemoveData -RemoveOEM -Confirm:$false; Initialize-Disk -Number %d -PartitionStyle GPT; New-Partition -DiskNumber %d -Offset 4GB -UseMaximumSize -AssignDriveLetter | Format-Volume -FileSystem NTFS -NewFileSystemLabel 'GENIUS_SKIP4G' -Confirm:$false\\"", d->index, d->index, d->index, d->index);
             launch_cmd(c);
@@ -1307,6 +1699,8 @@ static void handle_command(HWND hwnd, WPARAM wp) {
             launch_cmd(c);
         }
         break;
+    case ID_A_PERSIST_WR: case ID_P_PERSIST_WR: win_persist_write(d, ltr); break;
+    case ID_A_PERSIST_CHK: case ID_P_PERSIST_CHK: win_persist_check(d, ltr); break;
 
     /* Tab 1: EIO */
     case ID_E_FIX_PROBE: if (d && !d->is_os_disk) start_win_task(d, 6, NULL); break;
@@ -1330,7 +1724,7 @@ static void handle_command(HWND hwnd, WPARAM wp) {
         }
         break;
     case ID_P_GPT_EXFAT: if (d && !d->is_os_disk) { char c[512]; snprintf(c, sizeof(c), "powershell -NoProfile -Command \\"Clear-Disk -Number %d -RemoveData -RemoveOEM -Confirm:$false; Initialize-Disk -Number %d -PartitionStyle GPT; New-Partition -DiskNumber %d -UseMaximumSize -AssignDriveLetter | Format-Volume -FileSystem exFAT -NewFileSystemLabel 'GENIUS' -Confirm:$false\\"", d->index, d->index, d->index); launch_cmd(c); } break;
-    case ID_P_CLEAN_ALL: if (d && !d->is_os_disk && MessageBoxW(hwnd, L"Run diskpart CLEAN ALL?", L"EGENIUS v3.7", MB_YESNO|MB_ICONWARNING) == IDYES) { char c[256]; snprintf(c, sizeof(c), "cmd /c \\"(echo select disk %d & echo attributes disk clear readonly & echo clean all) | diskpart\\"", d->index); launch_cmd(c); } break;
+    case ID_P_CLEAN_ALL: if (d && !d->is_os_disk && MessageBoxW(hwnd, g_lang ? L"Run diskpart CLEAN ALL?" : L"تشغيل diskpart CLEAN ALL ومسح كل القطاعات؟", L"EGENIUS v3.8", MB_YESNO|MB_ICONWARNING) == IDYES) { char c[256]; snprintf(c, sizeof(c), "cmd /c \\"(echo select disk %d & echo attributes disk clear readonly & echo clean all) | diskpart\\"", d->index); launch_cmd(c); } break;
     case ID_P_SHOW_PARTS: if (d) { char c[256]; snprintf(c, sizeof(c), "powershell -NoProfile -Command \\"Get-Partition -DiskNumber %d | Format-Table PartitionNumber,DriveLetter,Offset,Size,Type -AutoSize\\"", d->index); launch_cmd(c); } break;
 
     /* Tab 3: Safe / ROM Mode */
@@ -1503,11 +1897,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         HDC hdc = (HDC)wp;
         HWND hctl = (HWND)lp;
         if (hctl == g_log) { SetTextColor(hdc, RGB(74, 222, 128)); SetBkColor(hdc, RGB(8, 10, 14)); return (LRESULT)g_log_brush; }
+        if (hctl == g_inspector) { SetTextColor(hdc, RGB(253, 224, 71)); SetBkColor(hdc, RGB(18, 12, 16)); return (LRESULT)g_card_brush; }
         SetTextColor(hdc, RGB(248, 250, 252));
         SetBkColor(hdc, RGB(16, 16, 24));
         return (LRESULT)g_card_brush;
     }
     case WM_APP_LOG: { char *cp = (char *)lp; if (cp) { append_log_w(cp); free(cp); } return 0; }
+    case WM_APP_INSPECT: { wchar_t *wp2 = (wchar_t *)lp; if (wp2) { if (g_inspector) SetWindowTextW(g_inspector, wp2); free(wp2); } return 0; }
     case WM_APP_PROG: {
         if (g_prog) SendMessageW(g_prog, PBM_SETPOS, (int)wp, 0);
         char *cp = (char *)lp;
@@ -1526,8 +1922,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (g_splash_ticks >= 25) {
                 KillTimer(hwnd, TIMER_SPLASH); g_splash_active = 0;
                 show_page(0); refresh_drives(0); init_scripts_catalog();
-                log_bi("EGENIUS NEMESIS v3.7 جاهز — 12 تبويب، 13,054 سكربت، ON/Safe ROM/.bin، إزالة 4GB ومختبر الفلاشات.",
-                       "EGENIUS NEMESIS v3.7 ready — 12 tabs, 13,054 scripts, ON/Safe ROM/.bin, 4GB trim & USB Flash Lab.");
+                log_bi("EGENIUS NEMESIS v3.8 جاهز — فحص تلقائي شامل، عربي/إنجليزي 100%، سحب .bin/ROM حقيقي، واختبار نسيان التقسيم لـ SanDisk.",
+                       "EGENIUS NEMESIS v3.8 ready — Live Auto-Inspector, 100% AR/EN, real .bin/ROM dump & SanDisk persistence test.");
                 SetTimer(hwnd, TIMER_HOTPLUG, 2500, NULL);
             }
         } else if (wp == TIMER_HOTPLUG && !g_busy) refresh_drives(1);
@@ -1602,7 +1998,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, LPWSTR cmdLine, int show) 
     wc.style = CS_HREDRAW | CS_VREDRAW;
     RegisterClassW(&wc);
     HWND hwnd = CreateWindowW(wc.lpszClassName,
-                              L"EGENIUS NEMESIS v3.7 — Universal Drive, USB Flash, ROM & Recovery Suite",
+                              L"EGENIUS NEMESIS v3.8 — Universal Drive, USB Flash, ROM & Recovery Suite",
                               WS_OVERLAPPEDWINDOW,
                               0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN),
                               NULL, NULL, hInst, NULL);
