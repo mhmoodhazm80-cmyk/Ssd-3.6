@@ -471,7 +471,7 @@ int genius_enumerate_drives(GeniusDriveInfo *out_drives, int max_drives) {
             if (desc->BusType == BusTypeUsb) snprintf(d->bus, sizeof(d->bus), "USB");
             else if (desc->BusType == BusTypeNvme) snprintf(d->bus, sizeof(d->bus), "NVMe");
             else if (desc->BusType == BusTypeSata || desc->BusType == BusTypeAta) snprintf(d->bus, sizeof(d->bus), "SATA");
-            else if (desc->BusType == BusTypeRaid) snprintf(d->bus, sizeof(d->bus), "SATA-RAID");
+            else if (desc->BusType == BusTypeRAID) snprintf(d->bus, sizeof(d->bus), "SATA-RAID");
             else if (desc->BusType == BusTypeSas) snprintf(d->bus, sizeof(d->bus), "SAS");
             else if (desc->BusType == BusTypeScsi) snprintf(d->bus, sizeof(d->bus), "SCSI/SATA");
             else snprintf(d->bus, sizeof(d->bus), "SATA");

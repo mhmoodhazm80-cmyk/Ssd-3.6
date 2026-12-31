@@ -668,27 +668,27 @@ static DWORD WINAPI inspect_worker_proc(LPVOID param) {
         char line[512];
         while (fgets(line, sizeof(line), pp)) {
             line[strcspn(line, "\\r\\n")] = 0;
-            if (strncmp(line, "SERIAL=", 7) == 0 && line[7]) snprintf(serial, sizeof(serial), "%s", line + 7);
-            else if (strncmp(line, "FW=", 3) == 0 && line[3]) snprintf(fw, sizeof(fw), "%s", line + 3);
+            if (strncmp(line, "SERIAL=", 7) == 0 && line[7]) snprintf(serial, sizeof(serial), "%.127s", line + 7);
+            else if (strncmp(line, "FW=", 3) == 0 && line[3]) snprintf(fw, sizeof(fw), "%.127s", line + 3);
             else if (strncmp(line, "HEALTH=", 7) == 0) {
                 char *bar = strstr(line, "|WEAR_PCT=");
                 if (bar) { *bar = 0; wear_pct = atoi(bar + 10); }
-                if (line[7]) snprintf(health, sizeof(health), "%s", line + 7);
+                if (line[7]) snprintf(health, sizeof(health), "%.63s", line + 7);
             } else if (strncmp(line, "TEMP=", 5) == 0) {
                 char *bar = strstr(line, "|HRS=");
-                if (bar) { *bar = 0; if (bar[5]) snprintf(hrs, sizeof(hrs), "%s", bar + 5); }
-                if (line[5]) snprintf(temp, sizeof(temp), "%s", line + 5);
+                if (bar) { *bar = 0; if (bar[5]) snprintf(hrs, sizeof(hrs), "%.31s", bar + 5); }
+                if (line[5]) snprintf(temp, sizeof(temp), "%.31s", line + 5);
             } else if (strncmp(line, "RO=", 3) == 0) {
                 char *s1 = strstr(line, "|STYLE="), *s2 = strstr(line, "|MEDIA=");
                 if (s1) *s1 = 0;
                 if (s2) *s2 = 0;
-                if (line[3]) snprintf(ro, sizeof(ro), "%s", line + 3);
-                if (s1 && s1[7]) snprintf(style, sizeof(style), "%s", s1 + 7);
-                if (s2 && s2[7]) snprintf(media, sizeof(media), "%s", s2 + 7);
+                if (line[3]) snprintf(ro, sizeof(ro), "%.15s", line + 3);
+                if (s1 && s1[7]) snprintf(style, sizeof(style), "%.31s", s1 + 7);
+                if (s2 && s2[7]) snprintf(media, sizeof(media), "%.31s", s2 + 7);
             } else if (strncmp(line, "OP=", 3) == 0 || strstr(line, "|OP=")) {
                 char *po = strstr(line, "|OP=");
-                if (po && po[4]) snprintf(op, sizeof(op), "%s", po + 4);
-            } else if (strncmp(line, "SEC=", 4) == 0 && line[4]) snprintf(sec, sizeof(sec), "%s", line + 4);
+                if (po && po[4]) snprintf(op, sizeof(op), "%.47s", po + 4);
+            } else if (strncmp(line, "SEC=", 4) == 0 && line[4]) snprintf(sec, sizeof(sec), "%.31s", line + 4);
         }
         _pclose(pp);
     }
@@ -937,7 +937,7 @@ static void win_dump_on_or_safe(GeniusDriveInfo *d, int is_rom, int safe_mode) {
     const char *tag = is_rom ? (safe_mode ? "SAFE_ROM" : "ON_ROM") : (safe_mode ? "SAFE_BIN" : "ON_BIN");
     SYSTEMTIME st; GetLocalTime(&st);
     const char *up = getenv("USERPROFILE");
-    char base[MAX_PATH], dir[MAX_PATH];
+    char base[MAX_PATH], dir[MAX_PATH * 2];
     snprintf(base, sizeof(base), "%s\\\\Desktop\\\\Genius_Dumps", up ? up : "C:\\\\");
     CreateDirectoryA(base, NULL);
     snprintf(dir, sizeof(dir), "%s\\\\%s_Disk%d_%04d%02d%02d_%02d%02d%02d",
@@ -973,7 +973,7 @@ static void win_dump_on_or_safe(GeniusDriveInfo *d, int is_rom, int safe_mode) {
     DWORD got = 0;
     int desc_ok = 0;
     if (DeviceIoControl(hd, IOCTL_STORAGE_QUERY_PROPERTY, &spq, sizeof(spq), desc, sizeof(desc), &got, NULL) && got > 0) {
-        char fp[MAX_PATH]; snprintf(fp, sizeof(fp), "%s\\\\storage_descriptor.bin", dir);
+        char fp[MAX_PATH * 2 + 40]; snprintf(fp, sizeof(fp), "%s\\\\storage_descriptor.bin", dir);
         FILE *f = fopen(fp, "wb");
         if (f) { fwrite(desc, 1, got, f); fclose(f); desc_ok = (int)got; }
     }
@@ -989,7 +989,7 @@ static void win_dump_on_or_safe(GeniusDriveInfo *d, int is_rom, int safe_mode) {
     ai.apt.CurrentTaskFile[6] = 0xEC; /* ATA IDENTIFY */
     int id_ok = 0;
     if (DeviceIoControl(hd, IOCTL_ATA_PASS_THROUGH, &ai, sizeof(ai), &ai, sizeof(ai), &got, NULL)) {
-        char fp[MAX_PATH]; snprintf(fp, sizeof(fp), "%s\\\\ata_identify_512b.bin", dir);
+        char fp[MAX_PATH * 2 + 40]; snprintf(fp, sizeof(fp), "%s\\\\ata_identify_512b.bin", dir);
         FILE *f = fopen(fp, "wb");
         if (f) { fwrite(ai.data, 1, 512, f); fclose(f); id_ok = 512; }
     }
@@ -998,7 +998,7 @@ static void win_dump_on_or_safe(GeniusDriveInfo *d, int is_rom, int safe_mode) {
     size_t target_mb = is_rom ? 16 : 4;
     const size_t chunk = 65536;
     unsigned char *raw_buf = (unsigned char *)VirtualAlloc(NULL, chunk, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    char binp[MAX_PATH];
+    char binp[MAX_PATH * 2 + 64];
     snprintf(binp, sizeof(binp), "%s\\\\genius_%s_disk%d.%s", dir, tag, d->index, is_rom ? "rom" : "bin");
     size_t total_written = 0, nonzero_bytes = 0;
     if (raw_buf) {
@@ -1019,7 +1019,7 @@ static void win_dump_on_or_safe(GeniusDriveInfo *d, int is_rom, int safe_mode) {
     CloseHandle(hd);
 
     /* 4) Save Arabic/English summary report + SMART + SHA-256 */
-    char rpt[MAX_PATH]; snprintf(rpt, sizeof(rpt), "%s\\\\dump_report.txt", dir);
+    char rpt[MAX_PATH * 2 + 40]; snprintf(rpt, sizeof(rpt), "%s\\\\dump_report.txt", dir);
     FILE *fr = fopen(rpt, "w");
     if (fr) {
         fprintf(fr, "EGENIUS NEMESIS v3.8 — Dump Report\\nMode: %s | Disk: %d | Model: %s | Bus: %s\\n",
@@ -1030,7 +1030,7 @@ static void win_dump_on_or_safe(GeniusDriveInfo *d, int is_rom, int safe_mode) {
         fclose(fr);
     }
 
-    char res_msg[640];
+    char res_msg[900];
     if (total_written > 0 && nonzero_bytes > 0) {
         snprintf(res_msg, sizeof(res_msg),
                  g_lang ? "[OK] Real dump saved! %lu bytes (%lu non-zero) + desc=%dB + ATA_ID=%dB -> %s"
@@ -1049,7 +1049,7 @@ static void win_dump_on_or_safe(GeniusDriveInfo *d, int is_rom, int safe_mode) {
     }
     append_log_w(res_msg);
     if (desc_ok > 0 || id_ok > 0 || total_written > 0) {
-        char sh[512];
+        char sh[2048];
         snprintf(sh, sizeof(sh), "powershell -NoProfile -Command \\"Get-ChildItem '%s' | Get-FileHash -Algorithm SHA256 | Select-Object Hash,Path | Format-Table -AutoSize | Out-File -Encoding UTF8 '%s\\\\SHA256.txt'; Get-Content '%s\\\\SHA256.txt'\\"", dir, dir, dir);
         launch_cmd(sh);
         ShellExecuteA(NULL, "open", dir, NULL, NULL, SW_SHOWNORMAL);
@@ -1168,7 +1168,7 @@ static void win_surface_scan_html(GeniusDriveInfo *d) {
 
     SYSTEMTIME st; GetLocalTime(&st);
     const char *up = getenv("USERPROFILE");
-    char base[MAX_PATH], htmlp[MAX_PATH];
+    char base[MAX_PATH], htmlp[MAX_PATH * 2];
     snprintf(base, sizeof(base), "%s\\\\Desktop\\\\Genius_Dumps", up ? up : "C:\\\\");
     CreateDirectoryA(base, NULL);
     snprintf(htmlp, sizeof(htmlp), "%s\\\\surface_map_disk%d_%04d%02d%02d_%02d%02d%02d.html",
@@ -1239,10 +1239,10 @@ static void win_ssd_health_verdict(GeniusDriveInfo *d) {
         "Write-Output ('Model: '+$pd.FriendlyName+' | Bus: '+$pd.BusType+' | Media: '+$pd.MediaType); "
         "Write-Output ('HealthStatus: '+$pd.HealthStatus+' | OpStatus: '+$pd.OperationalStatus+' | FW: '+$pd.FirmwareVersion); "
         "if($rc){ $w=[int]$rc.Wear; $life=[math]::Max(0,100-$w); "
-        "Write-Output ('WearUsed: '+$w+'% | LifeRemaining: '+$life+'% | Temp: '+$rc.Temperature+' C | Hours: '+$rc.PowerOnHours); "
+        "Write-Output ('WearUsed: '+$w+'%% | LifeRemaining: '+$life+'%% | Temp: '+$rc.Temperature+' C | Hours: '+$rc.PowerOnHours); "
         "Write-Output ('ReadErrors: '+$rc.ReadErrorsTotal+' (Uncorr: '+$rc.ReadErrorsUncorrected+') | WriteErrors: '+$rc.WriteErrorsTotal); "
         "if($w -ge 90 -or $rc.ReadErrorsUncorrected -gt 0){ Write-Output 'VERDICT: CRITICAL_REPLACE — BACKUP NOW & REPLACE DRIVE!' } "
-        "elseif($w -ge 65){ Write-Output 'VERDICT: STABILIZE — Apply 10% Over-Provisioning + ReTrim to slow wear & keep stable.' } "
+        "elseif($w -ge 65){ Write-Output 'VERDICT: STABILIZE — Apply 10%% Over-Provisioning + ReTrim to slow wear & keep stable.' } "
         "else{ Write-Output 'VERDICT: HEALTHY — Run ReTrim/TRIM if slow, verify cable/SATA mode.' } } "
         "else{ Write-Output 'Reliability counters hidden (common over cheap USB bridges — connect internal SATA/NVMe direct!).' }\\"",
         d->index);
@@ -1271,7 +1271,7 @@ static void win_ssd_overprovision_10(GeniusDriveInfo *d) {
         "$sz=[int64]((Get-Disk -Number %d).Size * 0.90); "
         "$v=New-Partition -DiskNumber %d -Size $sz -AssignDriveLetter | Format-Volume -FileSystem NTFS -NewFileSystemLabel 'GENIUS_OP10' -Confirm:$false; "
         "if($v.DriveLetter){ Optimize-Volume -DriveLetter $v.DriveLetter -ReTrim -Verbose -EA Continue }; "
-        "Write-Output 'DONE: 90% NTFS formatted + 10% Over-Provisioning unallocated tail + ReTrim!'\\"",
+        "Write-Output 'DONE: 90%% NTFS formatted + 10%% Over-Provisioning unallocated tail + ReTrim!'\\"",
         d->index, d->index, d->index, d->index, d->index);
     launch_cmd(cmd);
 }
@@ -1446,21 +1446,21 @@ static void add_script(const char *full, const char *fam, const char *name) {
         if (!p) return;
         g_scripts = p; g_script_cap = ncap;
     }
-    snprintf(g_scripts[g_script_count].path, MAX_PATH, "%s", full);
-    snprintf(g_scripts[g_script_count].fam, 64, "%s", fam);
-    snprintf(g_scripts[g_script_count].name, 160, "%s", name);
+    snprintf(g_scripts[g_script_count].path, MAX_PATH, "%.259s", full);
+    snprintf(g_scripts[g_script_count].fam, 64, "%.63s", fam);
+    snprintf(g_scripts[g_script_count].name, 160, "%.159s", name);
     g_script_count++;
 }
 
 static void scan_scripts_dir(const char *dir, const char *fam) {
-    char pat[MAX_PATH];
+    char pat[MAX_PATH * 2];
     snprintf(pat, sizeof(pat), "%s\\\\*", dir);
     WIN32_FIND_DATAA fd;
     HANDLE h = FindFirstFileA(pat, &fd);
     if (h == INVALID_HANDLE_VALUE) return;
     do {
         if (fd.cFileName[0] == '.') continue;
-        char full[MAX_PATH];
+        char full[MAX_PATH * 2];
         snprintf(full, sizeof(full), "%s\\\\%s", dir, fd.cFileName);
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) scan_scripts_dir(full, fd.cFileName);
         else {
