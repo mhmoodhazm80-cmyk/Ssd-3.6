@@ -741,7 +741,7 @@ static void on_part_hdd_crc(GtkWidget *w, gpointer d)   { (void)w;(void)d; run_d
 static void on_surface_scan_html(GtkWidget *w, gpointer d) {
     (void)w; (void)d;
     GeniusDriveInfo *dr = get_sel_drive();
-    if (!dr) { log_msg("[تنبيه] اختر هارد من الشريط العلوي أولاً.", "[WARN] Select a drive first."); return; }
+    if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد من الشريط العلوي أولاً.", NULL); return; }
     char cmd[3600];
     snprintf(cmd, sizeof(cmd),
         "mkdir -p ~/Desktop/Genius_Dumps; "
@@ -808,9 +808,9 @@ static void on_badsec_badblocks(GtkWidget *w, gpointer d) {
 static void on_badsec_remap(GtkWidget *w, gpointer d) {
     (void)w; (void)d;
     GeniusDriveInfo *dr = get_sel_drive();
-    if (!dr) { log_msg("[تنبيه] اختر هارد من القائمة أولاً.", "[WARN] Select a drive first."); return; }
-    if (dr->is_os_disk) { log_msg("[حماية] مرفوض! ده هارد النظام (OS).", "[PROTECTED] OS disk blocked!"); return; }
-    GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(g_win), GTK_DIALOG_MODAL,
+    if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد من القائمة أولاً.", NULL); return; }
+    if (dr->is_os_disk) { log_msg(g_lang ? "[PROTECTED] OS disk blocked!" : "[حماية] مرفوض! ده هارد النظام (OS).", NULL); return; }
+    GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(g_main_win), GTK_DIALOG_MODAL,
         GTK_MESSAGE_WARNING, GTK_BUTTONS_YES_NO,
         g_lang ? "Run destructive zero-remap pass on first 1GB of %s to force Pending sectors to reallocate?"
                : "تنفيذ إعادة تخصيص القطاعات المعلقة (Pending) بكتابة أصفار على أول 1GB من %s؟ (يمسح البيانات)",
@@ -828,7 +828,7 @@ static void on_badsec_remap(GtkWidget *w, gpointer d) {
 static void on_slow_hdd_fix(GtkWidget *w, gpointer d) {
     (void)w; (void)d;
     GeniusDriveInfo *dr = get_sel_drive();
-    if (!dr) { log_msg("[تنبيه] اختر هارد من القائمة أولاً.", "[WARN] Select a drive first."); return; }
+    if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد من القائمة أولاً.", NULL); return; }
     char cmd[720];
     snprintf(cmd, sizeof(cmd),
         "SYS=$(basename \"%s\"); "
@@ -844,7 +844,7 @@ static void on_slow_hdd_fix(GtkWidget *w, gpointer d) {
 static void on_slow_ssd_fix(GtkWidget *w, gpointer d) {
     (void)w; (void)d;
     GeniusDriveInfo *dr = get_sel_drive();
-    if (!dr) { log_msg("[تنبيه] اختر هارد من القائمة أولاً.", "[WARN] Select a drive first."); return; }
+    if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد من القائمة أولاً.", NULL); return; }
     char cmd[640];
     snprintf(cmd, sizeof(cmd),
         "[ -f /sys/module/nvme_core/parameters/default_ps_max_latency_us ] && echo 0 > /sys/module/nvme_core/parameters/default_ps_max_latency_us 2>/dev/null || true; "
@@ -857,9 +857,9 @@ static void on_slow_ssd_fix(GtkWidget *w, gpointer d) {
 static void on_ssd_health_verdict(GtkWidget *w, gpointer d) {
     (void)w; (void)d;
     GeniusDriveInfo *dr = get_sel_drive();
-    if (!dr) { log_msg("[تنبيه] اختر هارد من القائمة أولاً.", "[WARN] Select a drive first."); return; }
-    log_msg("[حقيقة علمية] مفيش برنامج حقيقي يرجّع خلايا NAND المحروقة أو يصفر TBW — ده فحص الصحة الحقيقي:",
-            "[HONEST CHECK] No software can restore dead NAND cells or reset real TBW — reading real SMART wear:");
+    if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد من القائمة أولاً.", NULL); return; }
+    log_msg(g_lang ? "[HONEST CHECK] No software can restore dead NAND cells or reset real TBW — reading real SMART wear:"
+                   : "[حقيقة علمية] مفيش برنامج حقيقي يرجّع خلايا NAND المحروقة أو يصفر TBW — ده فحص الصحة الحقيقي:", NULL);
     char cmd[1100];
     snprintf(cmd, sizeof(cmd),
         "echo '=== SMART / NVMe REAL HEALTH CHECK (%s) ==='; "
@@ -876,16 +876,16 @@ static void on_ssd_health_verdict(GtkWidget *w, gpointer d) {
 static void on_ssd_op10(GtkWidget *w, gpointer d) {
     (void)w; (void)d;
     GeniusDriveInfo *dr = get_sel_drive();
-    if (!dr) { log_msg("[تنبيه] اختر هارد من القائمة أولاً.", "[WARN] Select a drive first."); return; }
-    if (dr->is_os_disk) { log_msg("[حماية] مرفوض! ده هارد النظام (OS).", "[PROTECTED] OS disk blocked!"); return; }
-    GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(g_win), GTK_DIALOG_MODAL,
+    if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد من القائمة أولاً.", NULL); return; }
+    if (dr->is_os_disk) { log_msg(g_lang ? "[PROTECTED] OS disk blocked!" : "[حماية] مرفوض! ده هارد النظام (OS).", NULL); return; }
+    GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(g_main_win), GTK_DIALOG_MODAL,
         GTK_MESSAGE_WARNING, GTK_BUTTONS_YES_NO,
         g_lang ? "SSD 10%% Over-Provisioning will WIPE ALL DATA on %s, format 90%% NTFS, and leave 10%% unallocated tail. Continue?"
                : "حجز 10%% Over-Provisioning هيمسح كل البيانات على %s، يفرمط 90%% NTFS ويترك 10%% احتياطي. متأكد؟",
         dr->path);
     int r = gtk_dialog_run(GTK_DIALOG(dlg)); gtk_widget_destroy(dlg);
     if (r != GTK_RESPONSE_YES) return;
-    GtkWidget *dlg2 = gtk_message_dialog_new(GTK_WINDOW(g_win), GTK_DIALOG_MODAL,
+    GtkWidget *dlg2 = gtk_message_dialog_new(GTK_WINDOW(g_main_win), GTK_DIALOG_MODAL,
         GTK_MESSAGE_WARNING, GTK_BUTTONS_YES_NO,
         g_lang ? "FINAL CONFIRMATION: Wipe %s completely?" : "تأكيد أخير: مسح %s بالكامل؟", dr->path);
     int r2 = gtk_dialog_run(GTK_DIALOG(dlg2)); gtk_widget_destroy(dlg2);
