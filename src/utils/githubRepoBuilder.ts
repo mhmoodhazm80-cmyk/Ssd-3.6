@@ -412,9 +412,29 @@ static void trim_trailing(char *s) {
     }
 }
 
+static int win_get_os_disk_number(void) {
+    char win_dir[MAX_PATH] = "C:\\\\Windows";
+    GetWindowsDirectoryA(win_dir, MAX_PATH);
+    char vol_path[16];
+    snprintf(vol_path, sizeof(vol_path), "\\\\\\\\.\\%c:", (win_dir[0] >= 'A' && win_dir[0] <= 'Z') || (win_dir[0] >= 'a' && win_dir[0] <= 'z') ? win_dir[0] : 'C');
+    HANDLE hVol = CreateFileA(vol_path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (hVol == INVALID_HANDLE_VALUE) return 0;
+    VOLUME_DISK_EXTENTS ext;
+    ZeroMemory(&ext, sizeof(ext));
+    DWORD ret = 0;
+    int os_disk = 0;
+    if (DeviceIoControl(hVol, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, NULL, 0, &ext, sizeof(ext), &ret, NULL) &&
+        ext.NumberOfDiskExtents > 0) {
+        os_disk = (int)ext.Extents[0].DiskNumber;
+    }
+    CloseHandle(hVol);
+    return os_disk;
+}
+
 int genius_enumerate_drives(GeniusDriveInfo *out_drives, int max_drives) {
     int count = 0;
-    for (int i = 0; i < 16 && count < max_drives; i++) {
+    int os_disk = win_get_os_disk_number();
+    for (int i = 0; i < 32 && count < max_drives; i++) {
         char path[64];
         snprintf(path, sizeof(path), "\\\\\\\\.\\\\PhysicalDrive%d", i);
         HANDLE h = CreateFileA(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -428,7 +448,7 @@ int genius_enumerate_drives(GeniusDriveInfo *out_drives, int max_drives) {
         snprintf(d->model, sizeof(d->model), "Disk %d", i);
         snprintf(d->serial, sizeof(d->serial), "N/A");
         snprintf(d->bus, sizeof(d->bus), "SATA");
-        d->is_os_disk = (i == 0) ? 1 : 0;
+        d->is_os_disk = (i == os_disk) ? 1 : 0;
         d->sector_size = 512;
 
         STORAGE_PROPERTY_QUERY q;
@@ -451,6 +471,10 @@ int genius_enumerate_drives(GeniusDriveInfo *out_drives, int max_drives) {
             if (desc->BusType == BusTypeUsb) snprintf(d->bus, sizeof(d->bus), "USB");
             else if (desc->BusType == BusTypeNvme) snprintf(d->bus, sizeof(d->bus), "NVMe");
             else if (desc->BusType == BusTypeSata || desc->BusType == BusTypeAta) snprintf(d->bus, sizeof(d->bus), "SATA");
+            else if (desc->BusType == BusTypeRaid) snprintf(d->bus, sizeof(d->bus), "SATA-RAID");
+            else if (desc->BusType == BusTypeSas) snprintf(d->bus, sizeof(d->bus), "SAS");
+            else if (desc->BusType == BusTypeScsi) snprintf(d->bus, sizeof(d->bus), "SCSI/SATA");
+            else snprintf(d->bus, sizeof(d->bus), "SATA");
         }
 
         DISK_GEOMETRY_EX geom;
@@ -617,7 +641,7 @@ static int read_sys_str(const char *path, char *out, size_t max_len) {
 }
 
 static int is_root_backing_device(const char *name) {
-    FILE *p = popen("lsblk -no PKNAME $(findmnt -no SOURCE / 2>/dev/null) 2>/dev/null", "r");
+    FILE *p = popen("ROOT_SRC=$(findmnt -no SOURCE / 2>/dev/null); [ -n \\"$ROOT_SRC\\" ] && lsblk -s -no NAME,TYPE \\"$ROOT_SRC\\" 2>/dev/null | awk '$2==\\"disk\\"{print $1}'", "r");
     if (!p) return 0;
     char buf[128]; int match = 0;
     while (fgets(buf, sizeof(buf), p)) {
@@ -629,20 +653,36 @@ static int is_root_backing_device(const char *name) {
     return match;
 }
 
+static void detect_linux_bus(const char *name, char *out, size_t cap) {
+    if (strncmp(name, "nvme", 4) == 0) { snprintf(out, cap, "NVMe"); return; }
+    if (strncmp(name, "mmcblk", 6) == 0) { snprintf(out, cap, "eMMC/SD"); return; }
+    char linkp[256], realp[512];
+    snprintf(linkp, sizeof(linkp), "/sys/block/%s/device", name);
+    ssize_t n = readlink(linkp, realp, sizeof(realp) - 1);
+    if (n > 0) {
+        realp[n] = '\\0';
+        if (strstr(realp, "/usb")) { snprintf(out, cap, "USB"); return; }
+        if (strstr(realp, "/ata")) { snprintf(out, cap, "SATA"); return; }
+    }
+    snprintf(out, cap, "SATA");
+}
+
 int genius_enumerate_drives(GeniusDriveInfo *out_drives, int max_drives) {
     DIR *dir = opendir("/sys/block");
     if (!dir) return 0;
     struct dirent *ent; int count = 0;
     while ((ent = readdir(dir)) != NULL && count < max_drives) {
         const char *name = ent->d_name;
-        if (strncmp(name, "sd", 2) != 0 && strncmp(name, "nvme", 4) != 0) continue;
+        if (strncmp(name, "sd", 2) != 0 && strncmp(name, "nvme", 4) != 0 &&
+            strncmp(name, "hd", 2) != 0 && strncmp(name, "vd", 2) != 0 &&
+            strncmp(name, "mmcblk", 6) != 0) continue;
         GeniusDriveInfo *d = &out_drives[count];
         memset(d, 0, sizeof(*d));
         d->index = count;
         snprintf(d->path, sizeof(d->path), "/dev/%s", name);
         snprintf(d->model, sizeof(d->model), "%s", name);
         snprintf(d->serial, sizeof(d->serial), "N/A");
-        snprintf(d->bus, sizeof(d->bus), strncmp(name, "nvme", 4) == 0 ? "NVMe" : "SATA");
+        detect_linux_bus(name, d->bus, sizeof(d->bus));
         d->sector_size = 512;
         char sys[512], tmp[128];
         snprintf(sys, sizeof(sys), "/sys/block/%s/device/model", name);
@@ -1025,7 +1065,7 @@ static int g_lang = 0; /* 0 = Arabic (RTL), 1 = English (LTR) */
 static int g_insp_seq = 0;
 
 /* Full-app i18n registry so toggling AR/EN translates EVERY widget */
-#define MAX_I18N 260
+#define MAX_I18N 340
 typedef struct {
     GtkWidget *w;
     int is_btn; /* 1=GtkButton, 0=GtkLabel */
@@ -1679,6 +1719,189 @@ static void on_part_4k_align(GtkWidget *w, gpointer d)  { (void)w;(void)d; run_d
 static void on_part_bench3(GtkWidget *w, gpointer d)    { (void)w;(void)d; run_drive_cmd("echo '[BENCH] Start/Mid/End direct read (slowness test):'; dd if=%s of=/dev/null bs=4M count=16 iflag=direct status=progress 2>&1; echo '---'; smartctl -A %s | grep -iE 'CRC|Seek|Spin_Retry|Reallocated|Pending|Temp' || true", 0); }
 static void on_part_ssd_trim(GtkWidget *w, gpointer d)  { (void)w;(void)d; run_drive_cmd("command -v blkdiscard >/dev/null && blkdiscard -v %s 2>&1 || echo 'Note: blkdiscard works on internal SATA/NVMe SSDs supporting TRIM.'", 1); }
 static void on_part_hdd_crc(GtkWidget *w, gpointer d)   { (void)w;(void)d; run_drive_cmd("dmesg 2>/dev/null | grep -iE 'SATA link|I/O error|UDMA|reset|DRDY' | tail -n 25; smartctl -A %s 2>&1 | grep -iE 'UDMA_CRC|Command_Timeout|Current_Pending|Offline_Uncorrectable|Reallocated' || true", 0); }
+
+/* ===== Bad Sector Surface Heatmap, Slow Drive Revival, Honest SSD Health & SATA/AHCI ===== */
+static void on_surface_scan_html(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) { log_msg("[تنبيه] اختر هارد من الشريط العلوي أولاً.", "[WARN] Select a drive first."); return; }
+    char cmd[3600];
+    snprintf(cmd, sizeof(cmd),
+        "mkdir -p ~/Desktop/Genius_Dumps; "
+        "OUT=~/Desktop/Genius_Dumps/surface_map_$(basename %s)_$(date +%%Y%%m%%d_%%H%%M%%S).html; "
+        "python3 - '%s' \\"$OUT\\" '%d' <<'PYEOF'\\n"
+        "import os, sys, time, html\\n"
+        "dev, outp, lang = sys.argv[1], sys.argv[2], int(sys.argv[3])\\n"
+        "ZONES, CHUNK = 64, 65536\\n"
+        "flags = os.O_RDONLY\\n"
+        "try:\\n"
+        "    fd = os.open(dev, flags | getattr(os, 'O_DIRECT', 0))\\n"
+        "except OSError:\\n"
+        "    fd = os.open(dev, flags)\\n"
+        "sz = os.lseek(fd, 0, os.SEEK_END)\\n"
+        "tot_gb = sz / (1024.0**3)\\n"
+        "rows, bad, slow, warn, max_ms, fb, lb = [], 0, 0, 0, 0.0, -1, -1\\n"
+        "for i in range(ZONES):\\n"
+        "    off = 0 if sz <= CHUNK else (((sz - CHUNK) // (ZONES - 1)) * i) & ~4095\\n"
+        "    t0 = time.perf_counter()\\n"
+        "    err = False\\n"
+        "    try:\\n"
+        "        os.lseek(fd, off, os.SEEK_SET)\\n"
+        "        data = os.read(fd, CHUNK)\\n"
+        "        if not data: err = True\\n"
+        "    except OSError:\\n"
+        "        err = True\\n"
+        "    ms = (time.perf_counter() - t0) * 1000.0\\n"
+        "    if err:\\n"
+        "        bad += 1; cls = 'bad'; txt = 'BAD'\\n"
+        "        if fb < 0: fb = i\\n"
+        "        lb = i\\n"
+        "    else:\\n"
+        "        if ms > max_ms: max_ms = ms\\n"
+        "        if ms >= 350: slow += 1; cls = 'vslow'; lb = i; fb = i if fb < 0 else fb\\n"
+        "        elif ms >= 120: slow += 1; cls = 'slow'; lb = i; fb = i if fb < 0 else fb\\n"
+        "        elif ms >= 35: warn += 1; cls = 'warn'\\n"
+        "        else: cls = 'ok'\\n"
+        "        txt = f'{ms:.1f} ms'\\n"
+        "    gb = (tot_gb * i) / (ZONES - 1)\\n"
+        "    rows.append(f'<div class=cell_{cls}>#{i+1:02d}<br>{gb:.0f} GB<br>{txt}</div>')\\n"
+        "os.close(fd)\\n"
+        "dr = 'ltr' if lang else 'rtl'\\n"
+        "title = 'Surface Bad-Sector & Latency Heatmap' if lang else 'خريطة الباد سيكتور وزمن الاستجابة'\\n"
+        "css = 'body{background:#09090b;color:#f4f4f5;font-family:sans-serif;padding:24px}.grid{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-top:16px}[class^=cell_]{border-radius:8px;padding:10px;text-align:center;font-size:12px;font-weight:600}.cell_bad{background:#7f1d1d;color:#fecaca}.cell_vslow{background:#7c2d12;color:#fed7aa}.cell_slow{background:#78350f;color:#fde68a}.cell_warn{background:#164e63;color:#a5f3fc}.cell_ok{background:#064e3b;color:#a7f3d0}'\\n"
+        "with open(outp, 'w', encoding='utf-8') as f:\\n"
+        "    f.write(f'<!doctype html><html dir={dr}><head><meta charset=utf-8><title>EGENIUS Surface</title><style>{css}</style></head><body>')\\n"
+        "    f.write(f'<h1 style=color:#f43f5e>EGENIUS NEMESIS v3.8 - {html.escape(title)}</h1><p>{html.escape(dev)} | {tot_gb:.1f} GB | BAD={bad} | SLOW={slow} | WARN={warn} | Max={max_ms:.1f} ms</p><div class=grid>')\\n"
+        "    f.write(''.join(rows))\\n"
+        "    f.write('</div></body></html>')\\n"
+        "print(f'[SURFACE] BAD={bad} SLOW={slow} WARN={warn} Max={max_ms:.1f}ms -> {outp}')\\n"
+        "if bad or slow:\\n"
+        "    print(f'[RANGE] Damaged/Slow range: {tot_gb*fb/(ZONES-1):.0f} - {tot_gb*lb/(ZONES-1):.0f} GB')\\n"
+        "PYEOF\\n"
+        "(command -v xdg-open >/dev/null && xdg-open \\"$OUT\\" >/dev/null 2>&1 &) || true",
+        dr->path, dr->path, g_lang);
+    launch_cmd(cmd);
+}
+
+static void on_badsec_badblocks(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    run_drive_cmd("echo '[SAFE READ-ONLY] Scanning first 4GB + checking SMART pending/reallocated...'; badblocks -sv -b 4096 %s 1048575 0 2>&1 || true; smartctl -A %s 2>&1 | grep -iE 'Pending|Reallocated|Uncorrectable|CRC' || true", 0);
+}
+
+static void on_badsec_remap(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) { log_msg("[تنبيه] اختر هارد من القائمة أولاً.", "[WARN] Select a drive first."); return; }
+    if (dr->is_os_disk) { log_msg("[حماية] مرفوض! ده هارد النظام (OS).", "[PROTECTED] OS disk blocked!"); return; }
+    GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(g_win), GTK_DIALOG_MODAL,
+        GTK_MESSAGE_WARNING, GTK_BUTTONS_YES_NO,
+        g_lang ? "Run destructive zero-remap pass on first 1GB of %s to force Pending sectors to reallocate?"
+               : "تنفيذ إعادة تخصيص القطاعات المعلقة (Pending) بكتابة أصفار على أول 1GB من %s؟ (يمسح البيانات)",
+        dr->path);
+    int r = gtk_dialog_run(GTK_DIALOG(dlg)); gtk_widget_destroy(dlg);
+    if (r != GTK_RESPONSE_YES) return;
+    char cmd[640];
+    snprintf(cmd, sizeof(cmd),
+        "dd if=/dev/zero of=\\"%s\\" bs=512 count=2097152 conv=noerror,sync oflag=direct status=progress 2>&1; "
+        "smartctl -A \\"%s\\" 2>&1 | grep -iE 'Pending|Reallocated|Uncorrectable' || true",
+        dr->path, dr->path);
+    launch_cmd(cmd);
+}
+
+static void on_slow_hdd_fix(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) { log_msg("[تنبيه] اختر هارد من القائمة أولاً.", "[WARN] Select a drive first."); return; }
+    char cmd[720];
+    snprintf(cmd, sizeof(cmd),
+        "SYS=$(basename \\"%s\\"); "
+        "hdparm -B 255 -S 0 \\"%s\\" 2>&1 || true; "
+        "[ -f \\"/sys/block/$SYS/device/queue_depth\\" ] && echo 1 > \\"/sys/block/$SYS/device/queue_depth\\" 2>/dev/null || true; "
+        "for p in /sys/class/scsi_host/host*/link_power_management_policy; do echo max_performance > \\"$p\\" 2>/dev/null || true; done; "
+        "smartctl -A \\"%s\\" 2>&1 | grep -iE 'UDMA_CRC|Reallocated|Pending|Seek_Error|Spin_Retry|Temp' || true; "
+        "echo 'Slow HDD Fix done: APM=255 (no head park), Standby=OFF, NCQ=1, SATA max_performance.'",
+        dr->path, dr->path, dr->path);
+    launch_cmd(cmd);
+}
+
+static void on_slow_ssd_fix(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) { log_msg("[تنبيه] اختر هارد من القائمة أولاً.", "[WARN] Select a drive first."); return; }
+    char cmd[640];
+    snprintf(cmd, sizeof(cmd),
+        "[ -f /sys/module/nvme_core/parameters/default_ps_max_latency_us ] && echo 0 > /sys/module/nvme_core/parameters/default_ps_max_latency_us 2>/dev/null || true; "
+        "for p in /sys/class/scsi_host/host*/link_power_management_policy; do echo max_performance > \\"$p\\" 2>/dev/null || true; done; "
+        "fstrim -av 2>&1 || true; "
+        "echo 'Slow SSD Fix done: fstrim executed + NVMe/SATA low-latency power mode enabled.'");
+    launch_cmd(cmd);
+}
+
+static void on_ssd_health_verdict(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) { log_msg("[تنبيه] اختر هارد من القائمة أولاً.", "[WARN] Select a drive first."); return; }
+    log_msg("[حقيقة علمية] مفيش برنامج حقيقي يرجّع خلايا NAND المحروقة أو يصفر TBW — ده فحص الصحة الحقيقي:",
+            "[HONEST CHECK] No software can restore dead NAND cells or reset real TBW — reading real SMART wear:");
+    char cmd[1100];
+    snprintf(cmd, sizeof(cmd),
+        "echo '=== SMART / NVMe REAL HEALTH CHECK (%s) ==='; "
+        "smartctl -i -H -A \\"%s\\" 2>&1 | grep -iE 'Model|Firmware|health|Wear|Percent|Life|Spare|Media|CRC|Reallocated|Pending|Uncorrect|Temp|Power_On|Critical' || smartctl -d sat -i -H -A \\"%s\\" 2>&1 | grep -iE 'Model|Firmware|health|Wear|Percent|Life|Spare|Media|CRC|Reallocated|Pending|Uncorrect|Temp|Power_On' || true; "
+        "if echo \\"%s\\" | grep -q nvme; then nvme smart-log \\"%s\\" 2>&1 | head -n 25 || true; fi; "
+        "echo '--- VERDICT RULE ---'; "
+        "echo 'If Percentage Used >= 90%% OR Critical Warning != 0 OR Media Errors > 0 -> BACKUP & REPLACE!'; "
+        "echo 'If 65-89%% -> Apply 10%% Over-Provisioning Reserve + TRIM to stabilize speed & wear.'; "
+        "echo 'Software CANNOT physically restore dead NAND cells or reset real TBW wear counters.'",
+        dr->path, dr->path, dr->path, dr->path, dr->path);
+    launch_cmd(cmd);
+}
+
+static void on_ssd_op10(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) { log_msg("[تنبيه] اختر هارد من القائمة أولاً.", "[WARN] Select a drive first."); return; }
+    if (dr->is_os_disk) { log_msg("[حماية] مرفوض! ده هارد النظام (OS).", "[PROTECTED] OS disk blocked!"); return; }
+    GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(g_win), GTK_DIALOG_MODAL,
+        GTK_MESSAGE_WARNING, GTK_BUTTONS_YES_NO,
+        g_lang ? "SSD 10%% Over-Provisioning will WIPE ALL DATA on %s, format 90%% NTFS, and leave 10%% unallocated tail. Continue?"
+               : "حجز 10%% Over-Provisioning هيمسح كل البيانات على %s، يفرمط 90%% NTFS ويترك 10%% احتياطي. متأكد؟",
+        dr->path);
+    int r = gtk_dialog_run(GTK_DIALOG(dlg)); gtk_widget_destroy(dlg);
+    if (r != GTK_RESPONSE_YES) return;
+    GtkWidget *dlg2 = gtk_message_dialog_new(GTK_WINDOW(g_win), GTK_DIALOG_MODAL,
+        GTK_MESSAGE_WARNING, GTK_BUTTONS_YES_NO,
+        g_lang ? "FINAL CONFIRMATION: Wipe %s completely?" : "تأكيد أخير: مسح %s بالكامل؟", dr->path);
+    int r2 = gtk_dialog_run(GTK_DIALOG(dlg2)); gtk_widget_destroy(dlg2);
+    if (r2 != GTK_RESPONSE_YES) return;
+    char cmd[960];
+    snprintf(cmd, sizeof(cmd),
+        "D=\\"%s\\"; umount \\"$D\\"?* 2>/dev/null || true; "
+        "blockdev --setrw \\"$D\\" 2>/dev/null || true; "
+        "wipefs -a -f \\"$D\\" 2>&1 || true; sgdisk --zap-all \\"$D\\" 2>/dev/null || true; "
+        "TOT_MB=$(( $(blockdev --getsz \\"$D\\") / 2048 )); "
+        "OP_MB=$(( TOT_MB * 90 / 100 )); "
+        "parted -s \\"$D\\" mklabel gpt mkpart primary ntfs 1MiB \\"$OP_MB\\"MiB 2>&1; "
+        "partprobe \\"$D\\" 2>/dev/null || true; sleep 1; "
+        "P=\\"$D$(echo \\"$D\\" | grep -qE 'nvme|mmcblk' && echo p1 || echo 1)\\"; "
+        "mkfs.ntfs -Q -L GENIUS_OP10 \\"$P\\" 2>&1 || true; "
+        "lsblk -o NAME,SIZE,FSTYPE,LABEL \\"$D\\" 2>&1; "
+        "echo 'DONE: 90%% formatted NTFS + 10%% unallocated Over-Provisioning reserve!'",
+        dr->path);
+    launch_cmd(cmd);
+}
+
+static void on_sata_diag(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    launch_cmd(
+        "echo '=== INTERNAL SATA / AHCI / NVMe / RAID CONTROLLERS ==='; "
+        "lspci 2>/dev/null | grep -iE 'sata|ahci|nvme|raid|ide|storage' || true; "
+        "echo '=== ALL BLOCK DISKS ==='; "
+        "lsblk -d -o NAME,MODEL,TRAN,SIZE,RO,STATE 2>&1; "
+        "echo '=== SATA LINK SPEEDS ==='; "
+        "for f in /sys/class/ata_link/*/sata_spd; do [ -f \\"$f\\" ] && echo \\"$f: $(cat \\"$f\\")\\"; done; "
+        "echo '=== RECENT KERNEL SATA/AHCI ERRORS ==='; "
+        "dmesg 2>/dev/null | grep -iE 'ata[0-9]|SATA link|failed to IDENTIFY|COMRESET|I/O error' | tail -n 20 || true");
+}
 
 /* ===== Safe Mode / ROM Mode / Board Short-Pin Callbacks ===== */
 static void on_rom_detect(GtkWidget *w, gpointer d) {
@@ -3310,6 +3533,11 @@ int main(int argc, char **argv) {
     gtk_grid_attach(GTK_GRID(g_part), make_btn_bi("6) فحص أخطاء كابل SATA / UDMA_CRC", "6) Check SATA Cable / UDMA_CRC", G_CALLBACK(on_part_hdd_crc), 0), 1, 2, 1, 1);
     gtk_grid_attach(GTK_GRID(g_part), make_cls_btn_bi("7) اختبار نسيان التقسيم (اكتب بصمة قبل الفصل)", "7) Persistence Test: Write Before Unplug", G_CALLBACK(on_persist_write), "rec-btn-em"), 0, 3, 1, 1);
     gtk_grid_attach(GTK_GRID(g_part), make_cls_btn_bi("8) فحص بعد الفصل (هل رجع زي الأول؟)", "8) Persistence Test: Check After Replug", G_CALLBACK(on_persist_check), "rec-btn-am"), 1, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_cls_btn_bi("9) فحص الباد سيكتور (خريطة HTML)", "9) Bad-Sector Latency Map (HTML)", G_CALLBACK(on_surface_scan_html), "rec-btn-am"), 0, 4, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_btn_bi("10) فحص badblocks آمن (قراءة فقط)", "10) Safe Read-Only badblocks Scan", G_CALLBACK(on_badsec_badblocks), 0), 1, 4, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_btn_bi("11) إصلاح بطء HDD (APM=255 + NCQ=1)", "11) Slow HDD Fix (APM=255 + NCQ=1)", G_CALLBACK(on_slow_hdd_fix), 0), 0, 5, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_btn_bi("12) إصلاح بطء SSD (fstrim + طاقة)", "12) Slow SSD Fix (fstrim + Power)", G_CALLBACK(on_slow_ssd_fix), 0), 1, 5, 1, 1);
+    gtk_grid_attach(GTK_GRID(g_part), make_btn_bi("13) فحص SATA/AHCI/Link Speed الداخلي", "13) Internal SATA/AHCI Link Speed", G_CALLBACK(on_sata_diag), 0), 0, 6, 2, 1);
     gtk_box_pack_start(GTK_BOX(p_part), g_part, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_part, "part");
 
@@ -3403,6 +3631,10 @@ int main(int argc, char **argv) {
     gtk_grid_attach(GTK_GRID(g4), make_btn_bi("إعادة تخصيص Pending (HDD)", "Remap Pending Sectors (HDD)", G_CALLBACK(on_fw_remap), 0), 1, 4, 1, 1);
     gtk_grid_attach(GTK_GRID(g4), make_cls_btn_bi("مقارنة ملفات SMART / Firmware (ملف A ضد B + HTML)", "Visual Diff Compare (File A vs B -> HTML)", G_CALLBACK(on_fw_compare_files), "rec-btn-em"), 0, 5, 1, 1);
     gtk_grid_attach(GTK_GRID(g4), make_btn_bi("فحص التحديثات fwupdmgr", "Check Updates (fwupdmgr)", G_CALLBACK(on_fw_fwupd), 0), 1, 5, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_cls_btn_bi("تقييم صحة SSD الحقيقي (صادق)", "Honest SSD Wear Verdict", G_CALLBACK(on_ssd_health_verdict), "rec-btn-em"), 0, 6, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_cls_btn_bi("تثبيت عمر SSD (حجز 10% OP)", "SSD Stabilize (10% OP Reserve)", G_CALLBACK(on_ssd_op10), "rec-btn-am"), 1, 6, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_btn_bi("إصلاح Pending بالتصفير (تأكيد مزدوج)", "Zero-Remap Pending Sectors (Confirm)", G_CALLBACK(on_badsec_remap), 1), 0, 7, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_btn_bi("فحص SATA/AHCI/Link Speed الداخلي", "Internal SATA/AHCI Diagnostics", G_CALLBACK(on_sata_diag), 0), 1, 7, 1, 1);
     gtk_box_pack_start(GTK_BOX(p_fw), g4, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_fw, "fw");
 

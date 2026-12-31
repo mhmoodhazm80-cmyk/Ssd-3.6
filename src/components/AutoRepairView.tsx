@@ -556,6 +556,46 @@ echo "AUTO-REPAIR COMPLETED FOR $DEV (${family.shortLabel})!"`;
           </div>
         </div>
       </section>
+
+      {/* Bad Sector, Slow Drive, Honest SSD Health (10% OP) & Internal SATA/AHCI Lab */}
+      <section className="rounded-xl border border-emerald-500/40 bg-white dark:bg-[#101015] p-5 space-y-4">
+        <div className="space-y-1">
+          <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">
+            إصلاح الباد سيكتور والبطء · حقيقة صحة SSD (10% OP) · فحص SATA الداخلي
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
+            <strong>معلومة صادقة 100%:</strong> مفيش برنامج حقيقي يقدر يرجّع خلايا NAND المحروقة في الـ SSD أو يصفر عداد TBW الأصلي.
+            اللي بينجح فعلياً: فحص التآكل الحقيقي (Wear/Critical Warning)، حجز <strong>10% Over-Provisioning</strong> لتثبيت السرعة والعمر،
+            تشغيل <strong>TRIM/ReTrim</strong>، وإصلاح بطء الهاردات الميكانيكية أو عزل مناطق الباد سيكتور.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-rose-500">
+              1) فحص وإصلاح الباد سيكتور والبطء (Windows Admin &amp; Linux Root)
+            </div>
+            <CodeBlock
+              code={`# Windows Admin — Bad Sector repair & Slow SSD/HDD fix:\nchkdsk E: /f /r /x\nfsutil behavior set DisableDeleteNotify 0\nOptimize-Volume -DriveLetter E -ReTrim -Verbose   # SSD only\n# Optimize-Volume -DriveLetter E -Defrag -Verbose # HDD only\n\n# Linux Root — Safe badblocks scan + Slow HDD/SSD fix:\nsudo badblocks -sv -b 4096 "${devicePath}" 1048575 0\nsudo hdparm -B 255 -S 0 "${devicePath}"   # HDD: stop head parking\nsudo fstrim -av                           # SSD: trim free blocks`}
+              title="bad_sector_and_slow_fix"
+              language="bash"
+              maxHeightClass="max-h-56"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-emerald-500">
+              2) تقييم صحة SSD الحقيقي + حجز 10% OP + فحص SATA الداخلي
+            </div>
+            <CodeBlock
+              code={`# Windows Admin — Real OS disk & ALL internal SATA/AHCI/NVMe drives:\nGet-Disk | Select Number,FriendlyName,BusType,IsBoot,IsReadOnly,@{N='GB';E={[math]::Round($_.Size/1GB,1)}}\nGet-PhysicalDisk | Get-StorageReliabilityCounter | Select DeviceId,Wear,Temperature,ReadErrorsUncorrected,PowerOnHours\n\n# Windows Admin — SSD 10% Over-Provisioning (WIPES target disk #1!):\nClear-Disk -Number 1 -RemoveData -RemoveOEM -Confirm:$false\nInitialize-Disk -Number 1 -PartitionStyle GPT\n$sz = [int64]((Get-Disk -Number 1).Size * 0.90)\nNew-Partition -DiskNumber 1 -Size $sz -AssignDriveLetter | Format-Volume -FileSystem NTFS -NewFileSystemLabel "GENIUS_OP10" -Confirm:$false\n\n# Linux Root — SATA/AHCI/NVMe link speed & controllers:\nlspci | grep -iE 'sata|ahci|nvme|raid'\nlsblk -d -o NAME,MODEL,TRAN,SIZE,RO,STATE`}
+              title="ssd_op10_and_sata_diag"
+              language="bash"
+              maxHeightClass="max-h-56"
+            />
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

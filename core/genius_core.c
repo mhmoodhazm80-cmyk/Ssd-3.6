@@ -147,9 +147,29 @@ static void trim_trailing(char *s) {
     }
 }
 
+static int win_get_os_disk_number(void) {
+    char win_dir[MAX_PATH] = "C:\\Windows";
+    GetWindowsDirectoryA(win_dir, MAX_PATH);
+    char vol_path[16];
+    snprintf(vol_path, sizeof(vol_path), "\\\\.\%c:", (win_dir[0] >= 'A' && win_dir[0] <= 'Z') || (win_dir[0] >= 'a' && win_dir[0] <= 'z') ? win_dir[0] : 'C');
+    HANDLE hVol = CreateFileA(vol_path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (hVol == INVALID_HANDLE_VALUE) return 0;
+    VOLUME_DISK_EXTENTS ext;
+    ZeroMemory(&ext, sizeof(ext));
+    DWORD ret = 0;
+    int os_disk = 0;
+    if (DeviceIoControl(hVol, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, NULL, 0, &ext, sizeof(ext), &ret, NULL) &&
+        ext.NumberOfDiskExtents > 0) {
+        os_disk = (int)ext.Extents[0].DiskNumber;
+    }
+    CloseHandle(hVol);
+    return os_disk;
+}
+
 int genius_enumerate_drives(GeniusDriveInfo *out_drives, int max_drives) {
     int count = 0;
-    for (int i = 0; i < 16 && count < max_drives; i++) {
+    int os_disk = win_get_os_disk_number();
+    for (int i = 0; i < 32 && count < max_drives; i++) {
         char path[64];
         snprintf(path, sizeof(path), "\\\\.\\PhysicalDrive%d", i);
         HANDLE h = CreateFileA(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -163,7 +183,7 @@ int genius_enumerate_drives(GeniusDriveInfo *out_drives, int max_drives) {
         snprintf(d->model, sizeof(d->model), "Disk %d", i);
         snprintf(d->serial, sizeof(d->serial), "N/A");
         snprintf(d->bus, sizeof(d->bus), "SATA");
-        d->is_os_disk = (i == 0) ? 1 : 0;
+        d->is_os_disk = (i == os_disk) ? 1 : 0;
         d->sector_size = 512;
 
         STORAGE_PROPERTY_QUERY q;
@@ -186,6 +206,10 @@ int genius_enumerate_drives(GeniusDriveInfo *out_drives, int max_drives) {
             if (desc->BusType == BusTypeUsb) snprintf(d->bus, sizeof(d->bus), "USB");
             else if (desc->BusType == BusTypeNvme) snprintf(d->bus, sizeof(d->bus), "NVMe");
             else if (desc->BusType == BusTypeSata || desc->BusType == BusTypeAta) snprintf(d->bus, sizeof(d->bus), "SATA");
+            else if (desc->BusType == BusTypeRaid) snprintf(d->bus, sizeof(d->bus), "SATA-RAID");
+            else if (desc->BusType == BusTypeSas) snprintf(d->bus, sizeof(d->bus), "SAS");
+            else if (desc->BusType == BusTypeScsi) snprintf(d->bus, sizeof(d->bus), "SCSI/SATA");
+            else snprintf(d->bus, sizeof(d->bus), "SATA");
         }
 
         DISK_GEOMETRY_EX geom;
@@ -352,7 +376,7 @@ static int read_sys_str(const char *path, char *out, size_t max_len) {
 }
 
 static int is_root_backing_device(const char *name) {
-    FILE *p = popen("lsblk -no PKNAME $(findmnt -no SOURCE / 2>/dev/null) 2>/dev/null", "r");
+    FILE *p = popen("ROOT_SRC=$(findmnt -no SOURCE / 2>/dev/null); [ -n \"$ROOT_SRC\" ] && lsblk -s -no NAME,TYPE \"$ROOT_SRC\" 2>/dev/null | awk '$2==\"disk\"{print $1}'", "r");
     if (!p) return 0;
     char buf[128]; int match = 0;
     while (fgets(buf, sizeof(buf), p)) {
@@ -364,20 +388,36 @@ static int is_root_backing_device(const char *name) {
     return match;
 }
 
+static void detect_linux_bus(const char *name, char *out, size_t cap) {
+    if (strncmp(name, "nvme", 4) == 0) { snprintf(out, cap, "NVMe"); return; }
+    if (strncmp(name, "mmcblk", 6) == 0) { snprintf(out, cap, "eMMC/SD"); return; }
+    char linkp[256], realp[512];
+    snprintf(linkp, sizeof(linkp), "/sys/block/%s/device", name);
+    ssize_t n = readlink(linkp, realp, sizeof(realp) - 1);
+    if (n > 0) {
+        realp[n] = '\0';
+        if (strstr(realp, "/usb")) { snprintf(out, cap, "USB"); return; }
+        if (strstr(realp, "/ata")) { snprintf(out, cap, "SATA"); return; }
+    }
+    snprintf(out, cap, "SATA");
+}
+
 int genius_enumerate_drives(GeniusDriveInfo *out_drives, int max_drives) {
     DIR *dir = opendir("/sys/block");
     if (!dir) return 0;
     struct dirent *ent; int count = 0;
     while ((ent = readdir(dir)) != NULL && count < max_drives) {
         const char *name = ent->d_name;
-        if (strncmp(name, "sd", 2) != 0 && strncmp(name, "nvme", 4) != 0) continue;
+        if (strncmp(name, "sd", 2) != 0 && strncmp(name, "nvme", 4) != 0 &&
+            strncmp(name, "hd", 2) != 0 && strncmp(name, "vd", 2) != 0 &&
+            strncmp(name, "mmcblk", 6) != 0) continue;
         GeniusDriveInfo *d = &out_drives[count];
         memset(d, 0, sizeof(*d));
         d->index = count;
         snprintf(d->path, sizeof(d->path), "/dev/%s", name);
         snprintf(d->model, sizeof(d->model), "%s", name);
         snprintf(d->serial, sizeof(d->serial), "N/A");
-        snprintf(d->bus, sizeof(d->bus), strncmp(name, "nvme", 4) == 0 ? "NVMe" : "SATA");
+        detect_linux_bus(name, d->bus, sizeof(d->bus));
         d->sector_size = 512;
         char sys[512], tmp[128];
         snprintf(sys, sizeof(sys), "/sys/block/%s/device/model", name);

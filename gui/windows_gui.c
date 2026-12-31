@@ -33,7 +33,7 @@
 
 #define RES_LOGO_JPG       101
 #define NUM_TABS           12
-#define MAX_CTRLS          260
+#define MAX_CTRLS          340
 #define MAX_SCRIPTS_UI     15000
 
 /* Global Controls */
@@ -84,6 +84,11 @@
 #define ID_P_SHOW_PARTS    2210
 #define ID_P_PERSIST_WR    2211
 #define ID_P_PERSIST_CHK   2212
+#define ID_P_SURFACE_HTML  2213
+#define ID_P_BADSEC_FIX    2214
+#define ID_P_SLOW_HDD      2215
+#define ID_P_SLOW_SSD      2216
+#define ID_P_SATA_DIAG     2217
 
 /* Tab 3: Safe / ROM Mode */
 #define ID_R_PULL_BIN_ON   2301
@@ -127,6 +132,12 @@
 #define ID_F_SMART_TXT     2607
 #define ID_F_SMART_CSV     2608
 #define ID_F_CHECK_FW      2609
+#define ID_F_SSD_VERDICT   2610
+#define ID_F_SSD_OP10      2611
+#define ID_F_SURFACE_HTML  2612
+#define ID_F_SATA_DIAG     2613
+#define ID_F_SLOW_SSD      2614
+#define ID_F_SLOW_HDD      2615
 
 /* Tab 7: Battery Lab */
 #define ID_B_SCAN          2701
@@ -1068,6 +1079,211 @@ static void win_persist_check(GeniusDriveInfo *d, char ltr) {
     }
 }
 
+/* ===== Bad Sector Surface Latency Heatmap (Real Native Win32 ReadFile + QPC) ===== */
+static void win_surface_scan_html(GeniusDriveInfo *d) {
+    if (!d) { log_bi("[تنبيه] اختر هارد من القائمة فوق الأول!", "[WARN] Select a drive first!"); return; }
+    wchar_t devp[64];
+    swprintf(devp, 63, L"\\\\.\\PhysicalDrive%d", d->index);
+    HANDLE hd = CreateFileW(devp, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                            NULL, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, NULL);
+    if (hd == INVALID_HANDLE_VALUE) {
+        DWORD err = GetLastError();
+        char em[320];
+        snprintf(em, sizeof(em),
+                 g_lang ? "[ERR] Cannot open PhysicalDrive%d (code %lu). Run as Administrator!"
+                        : "[خطأ] تعذر فتح القرص %d (كود %lu). شغّل البرنامج كمسؤول (Admin)!",
+                 d->index, (unsigned long)err);
+        append_log_w(em);
+        return;
+    }
+
+    const int ZONES = 64;
+    const DWORD CHUNK = 65536;
+    unsigned char *buf = (unsigned char *)VirtualAlloc(NULL, CHUNK, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!buf) { CloseHandle(hd); return; }
+
+    LARGE_INTEGER freq; QueryPerformanceFrequency(&freq);
+    unsigned long long disk_sz = (unsigned long long)d->size_bytes;
+    double ms_arr[64];
+    int err_arr[64];
+    int bad_cnt = 0, slow_cnt = 0, warn_cnt = 0, first_bad = -1, last_bad = -1;
+    double max_ms = 0.0;
+
+    log_bi("[فحص الباد سيكتور والبطء] جاري قياس زمن استجابة 64 منطقة موزعة على الهارد بالكامل...",
+           "[SURFACE SCAN] Measuring real read latency across 64 zones over the full drive...");
+
+    for (int i = 0; i < ZONES; i++) {
+        unsigned long long off = 0;
+        if (disk_sz > CHUNK) {
+            off = ((disk_sz - CHUNK) / (unsigned long long)(ZONES - 1)) * (unsigned long long)i;
+            off &= ~4095ULL;
+        }
+        LARGE_INTEGER li; li.QuadPart = (LONGLONG)off;
+        SetFilePointerEx(hd, li, NULL, FILE_BEGIN);
+        LARGE_INTEGER t0, t1; QueryPerformanceCounter(&t0);
+        DWORD rd = 0;
+        BOOL ok = ReadFile(hd, buf, CHUNK, &rd, NULL);
+        QueryPerformanceCounter(&t1);
+        double ms = freq.QuadPart ? (1000.0 * (double)(t1.QuadPart - t0.QuadPart) / (double)freq.QuadPart) : 0.0;
+        ms_arr[i] = ms;
+        if (!ok || rd == 0) {
+            err_arr[i] = 1; bad_cnt++;
+            if (first_bad < 0) first_bad = i;
+            last_bad = i;
+        } else {
+            err_arr[i] = 0;
+            if (ms > max_ms) max_ms = ms;
+            if (ms >= 120.0) { slow_cnt++; if (first_bad < 0) first_bad = i; last_bad = i; }
+            else if (ms >= 35.0) warn_cnt++;
+        }
+    }
+    VirtualFree(buf, 0, MEM_RELEASE);
+    CloseHandle(hd);
+
+    SYSTEMTIME st; GetLocalTime(&st);
+    const char *up = getenv("USERPROFILE");
+    char base[MAX_PATH], htmlp[MAX_PATH];
+    snprintf(base, sizeof(base), "%s\\Desktop\\Genius_Dumps", up ? up : "C:\\");
+    CreateDirectoryA(base, NULL);
+    snprintf(htmlp, sizeof(htmlp), "%s\\surface_map_disk%d_%04d%02d%02d_%02d%02d%02d.html",
+             base, d->index, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+
+    FILE *f = fopen(htmlp, "w");
+    if (f) {
+        fprintf(f,
+            "<!doctype html><html dir='%s'><head><meta charset='utf-8'>"
+            "<title>EGENIUS Surface Map</title>"
+            "<style>body{background:#09090b;color:#f4f4f5;font-family:Segoe UI,Arial;padding:24px}"
+            ".grid{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-top:16px}"
+            ".cell{border-radius:8px;padding:10px;text-align:center;font-size:12px;font-weight:600;border:1px solid #27272a}"
+            ".bad{background:#7f1d1d;color:#fecaca}.vslow{background:#7c2d12;color:#fed7aa}"
+            ".slow{background:#78350f;color:#fde68a}.warn{background:#164e63;color:#a5f3fc}.ok{background:#064e3b;color:#a7f3d0}"
+            "</style></head><body>"
+            "<h1 style='color:#f43f5e'>EGENIUS NEMESIS v3.8 — %s</h1>"
+            "<p>Disk %d | %s | %.1f GB | %s</p>"
+            "<p><b>%s:</b> %d | <b>%s:</b> %d | <b>%s:</b> %d | <b>Max:</b> %.1f ms</p>"
+            "<div class='grid'>",
+            g_lang ? "ltr" : "rtl",
+            g_lang ? "Surface Bad-Sector & Latency Heatmap" : "خريطة الباد سيكتور وزمن الاستجابة للسطح",
+            d->index, d->model, (double)disk_sz / (1024.0*1024.0*1024.0), d->bus,
+            g_lang ? "BAD/ERROR" : "مناطق تالفة (BAD)", bad_cnt,
+            g_lang ? "SLOW (>120ms)" : "بطيئة جداً (>120ms)", slow_cnt,
+            g_lang ? "WARN (35-120ms)" : "متوسطة (35-120ms)", warn_cnt, max_ms);
+        double total_gb = (double)disk_sz / (1024.0*1024.0*1024.0);
+        for (int i = 0; i < ZONES; i++) {
+            const char *cls = err_arr[i] ? "bad" : (ms_arr[i] >= 350.0 ? "vslow" : (ms_arr[i] >= 120.0 ? "slow" : (ms_arr[i] >= 35.0 ? "warn" : "ok")));
+            double gb = (total_gb * (double)i) / (double)(ZONES - 1);
+            if (err_arr[i])
+                fprintf(f, "<div class='cell %s'>#%02d<br>%.0f GB<br>BAD</div>", cls, i + 1, gb);
+            else
+                fprintf(f, "<div class='cell %s'>#%02d<br>%.0f GB<br>%.1f ms</div>", cls, i + 1, gb, ms_arr[i]);
+        }
+        fprintf(f, "</div></body></html>");
+        fclose(f);
+        ShellExecuteA(NULL, "open", htmlp, NULL, NULL, SW_SHOWNORMAL);
+    }
+
+    char summary[560];
+    if (bad_cnt > 0 || slow_cnt > 0) {
+        double tot_gb = (double)disk_sz / (1024.0*1024.0*1024.0);
+        double b0 = (first_bad >= 0) ? (tot_gb * first_bad / (ZONES - 1)) : 0.0;
+        double b1 = (last_bad >= 0) ? (tot_gb * last_bad / (ZONES - 1)) : 0.0;
+        snprintf(summary, sizeof(summary),
+                 g_lang ? "[SURFACE] BAD=%d SLOW=%d WARN=%d Max=%.1fms (Range %.0f-%.0f GB). Map opened! Tip: use chkdsk /r, skip damaged head/tail 4GB, or replace if spreading."
+                        : "[نتيجة الفحص] تالف BAD=%d | بطيء=%d | متوسط=%d | أقصى زمن=%.1fms (نطاق %.0f-%.0f GB). تم فتح الخريطة! الحل: شغّل chkdsk /r أو تخطى المنطقة التالفة بـ 4GB/تقطيع.",
+                 bad_cnt, slow_cnt, warn_cnt, max_ms, b0, b1);
+    } else {
+        snprintf(summary, sizeof(summary),
+                 g_lang ? "[SURFACE] HEALTHY! 0 BAD, 0 SLOW, WARN=%d, Max=%.1fms. Heatmap opened in browser."
+                        : "[نتيجة الفحص] السطح سليم! 0 تالف | 0 بطيء | متوسط=%d | أقصى زمن=%.1fms. تم فتح الخريطة بالمتصفح.",
+                 warn_cnt, max_ms);
+    }
+    append_log_w(summary);
+}
+
+/* ===== Honest SSD Wear & Health Verdict (Real StorageReliabilityCounter) ===== */
+static void win_ssd_health_verdict(GeniusDriveInfo *d) {
+    if (!d) { log_bi("[تنبيه] اختر القرص أولاً!", "[WARN] Select target drive first!"); return; }
+    log_bi("[حقيقة علمية] مفيش برنامج حقيقي في العالم يقدر يرجّع خلايا NAND المحروقة أو يصفر عداد TBW الأصلي — ده فحص الصحة الحقيقي مع التوصية الصادقة:",
+           "[HONEST CHECK] No real software can restore dead NAND cells or reset real TBW wear — reading actual SMART reliability counters now:");
+    char cmd[1024];
+    snprintf(cmd, sizeof(cmd),
+        "powershell -NoProfile -Command \"$pd=Get-PhysicalDisk -DeviceNumber %d -EA SilentlyContinue; "
+        "$rc=if($pd){$pd|Get-StorageReliabilityCounter -EA SilentlyContinue}else{$null}; "
+        "Write-Output ('Model: '+$pd.FriendlyName+' | Bus: '+$pd.BusType+' | Media: '+$pd.MediaType); "
+        "Write-Output ('HealthStatus: '+$pd.HealthStatus+' | OpStatus: '+$pd.OperationalStatus+' | FW: '+$pd.FirmwareVersion); "
+        "if($rc){ $w=[int]$rc.Wear; $life=[math]::Max(0,100-$w); "
+        "Write-Output ('WearUsed: '+$w+'% | LifeRemaining: '+$life+'% | Temp: '+$rc.Temperature+' C | Hours: '+$rc.PowerOnHours); "
+        "Write-Output ('ReadErrors: '+$rc.ReadErrorsTotal+' (Uncorr: '+$rc.ReadErrorsUncorrected+') | WriteErrors: '+$rc.WriteErrorsTotal); "
+        "if($w -ge 90 -or $rc.ReadErrorsUncorrected -gt 0){ Write-Output 'VERDICT: CRITICAL_REPLACE — BACKUP NOW & REPLACE DRIVE!' } "
+        "elseif($w -ge 65){ Write-Output 'VERDICT: STABILIZE — Apply 10% Over-Provisioning + ReTrim to slow wear & keep stable.' } "
+        "else{ Write-Output 'VERDICT: HEALTHY — Run ReTrim/TRIM if slow, verify cable/SATA mode.' } } "
+        "else{ Write-Output 'Reliability counters hidden (common over cheap USB bridges — connect internal SATA/NVMe direct!).' }\"",
+        d->index);
+    launch_cmd(cmd);
+}
+
+/* ===== SSD Life Stabilization: 10% Over-Provisioning Reserve (Unallocated Tail) ===== */
+static void win_ssd_overprovision_10(GeniusDriveInfo *d) {
+    if (!d || d->is_os_disk) {
+        log_bi("[حماية] ممنوع التطبيق على قرص النظام! اختر هارد SSD ثانوي.", "[PROTECTED] OS disk blocked! Select a secondary SSD.");
+        return;
+    }
+    if (MessageBoxW(g_hwnd_main,
+            g_lang ? L"SSD 10% Over-Provisioning will WIPE ALL DATA on target disk, format 90% NTFS, and leave 10% unallocated tail to stabilize speed & wear. Continue?"
+                   : L"حجز 10% Over-Provisioning هيمسح كل البيانات على القرص المحدد، يفرمط 90% فقط NTFS ويترك 10% فاضية لتثبيت سرعة وعمر الـ SSD. متأكد؟",
+            L"EGENIUS NEMESIS v3.8", MB_YESNO | MB_ICONWARNING) != IDYES) return;
+    if (MessageBoxW(g_hwnd_main,
+            g_lang ? L"FINAL CONFIRMATION: Wipe target disk and reserve 10% OP?"
+                   : L"تأكيد أخير: مسح القرص وحجز 10% احتياطي للكنترولر؟",
+            L"EGENIUS NEMESIS v3.8", MB_YESNO | MB_ICONSTOP) != IDYES) return;
+    char cmd[640];
+    snprintf(cmd, sizeof(cmd),
+        "powershell -NoProfile -Command \"Set-Disk -Number %d -IsReadOnly $false -EA SilentlyContinue; "
+        "Clear-Disk -Number %d -RemoveData -RemoveOEM -Confirm:$false; "
+        "Initialize-Disk -Number %d -PartitionStyle GPT; "
+        "$sz=[int64]((Get-Disk -Number %d).Size * 0.90); "
+        "$v=New-Partition -DiskNumber %d -Size $sz -AssignDriveLetter | Format-Volume -FileSystem NTFS -NewFileSystemLabel 'GENIUS_OP10' -Confirm:$false; "
+        "if($v.DriveLetter){ Optimize-Volume -DriveLetter $v.DriveLetter -ReTrim -Verbose -EA Continue }; "
+        "Write-Output 'DONE: 90% NTFS formatted + 10% Over-Provisioning unallocated tail + ReTrim!'\"",
+        d->index, d->index, d->index, d->index, d->index);
+    launch_cmd(cmd);
+}
+
+static void win_slow_hdd_fix(GeniusDriveInfo *d, char ltr) {
+    (void)d;
+    char cmd[560];
+    snprintf(cmd, sizeof(cmd),
+        "powershell -NoProfile -Command \"powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c; "
+        "powercfg /change disk-timeout-ac 0; powercfg /change disk-timeout-dc 0; "
+        "if(Test-Path '%c:\\'){ Optimize-Volume -DriveLetter %c -Defrag -Verbose -EA Continue }; "
+        "Write-Output 'Slow HDD Fix done: High Performance + Disk Sleep OFF + Defrag (HDD only).'\"",
+        ltr, ltr);
+    log_bi("[إصلاح بطء HDD] تفعيل أعلى أداء، منع نوم الهارد، وإلغاء التجزئة للقرص المحدد (للهاردات الميكانيكية فقط)...",
+           "[SLOW HDD FIX] Enabling High Performance, disabling disk sleep & defragmenting volume (HDD only)...");
+    launch_cmd(cmd);
+}
+
+static void win_slow_ssd_fix(GeniusDriveInfo *d, char ltr) {
+    (void)d;
+    char cmd[520];
+    snprintf(cmd, sizeof(cmd),
+        "powershell -NoProfile -Command \"fsutil behavior query DisableDeleteNotify; "
+        "fsutil behavior set DisableDeleteNotify 0; "
+        "if(Test-Path '%c:\\'){ Optimize-Volume -DriveLetter %c -ReTrim -Verbose -EA Continue }; "
+        "Write-Output 'Slow SSD Fix done: TRIM enabled + ReTrim executed!'\"",
+        ltr, ltr);
+    log_bi("[إصلاح بطء SSD] تفعيل TRIM وتنفيذ ReTrim لتفريغ البلوكات المهملة واستعادة سرعة الكتابة...",
+           "[SLOW SSD FIX] Enabling TRIM and running ReTrim to flush garbage blocks...");
+    launch_cmd(cmd);
+}
+
+static void win_sata_diag(void) {
+    log_bi("[فحص SATA/AHCI الداخلي] عرض رقم قرص النظام الحقيقي، كل أقراص SATA/RAID/NVMe، ومتحكمات اللوحة الأم...",
+           "[INTERNAL SATA/AHCI] Inspecting real OS boot disk, all SATA/RAID/NVMe drives & motherboard controllers...");
+    launch_cmd("powershell -NoProfile -Command \"Write-Output '=== OS BOOT DISK ==='; Get-Partition | Where-Object {$_.DriveLetter -eq $env:SystemDrive[0]} | Select-Object DiskNumber,PartitionNumber,DriveLetter,Size | Format-Table -AutoSize; Write-Output '=== ALL PHYSICAL DISKS (INTERNAL + USB) ==='; Get-Disk | Select-Object Number,FriendlyName,BusType,PartitionStyle,IsReadOnly,IsBoot,@{N='GB';E={[math]::Round($_.Size/1GB,1)}} | Format-Table -AutoSize; Write-Output '=== SATA / AHCI / RAID CONTROLLERS ==='; Get-PnpDevice -Class SCSIAdapter,HDC -PresentOnly | Select-Object Status,Class,FriendlyName | Format-Table -AutoSize; Write-Output 'TIP: If internal SATA is missing in BIOS RAID/Intel RST mode, switch to AHCI or install Intel RST VMD driver.'\"");
+}
+
 static void win_flash_rom_file(GeniusDriveInfo *d) {
     if (!d || d->is_os_disk) return;
     wchar_t wrom[MAX_PATH];
@@ -1459,22 +1675,27 @@ static void build_ui(HWND hwnd) {
     make_btn_bi(hwnd, 1, ID_E_TRIM_CHK,     L"فحص إمكانية الاسترجاع",           L"PROBE RECOVERABILITY",         px+278, y0+98, 265, 46, BTN_DARK);
     make_btn_bi(hwnd, 1, ID_E_DIRECT_GUIDE, L"دليل التوصيل المباشر SATA/M.2",   L"DIRECT SATA/M.2 GUIDE",        px+556, y0+98, 255, 46, BTN_DARK);
 
-    /* ===== TAB 2: PARTITION & CUT EXACT GB / REMOVE 4GB / PERSISTENCE ===== */
-    make_lbl_bi(hwnd, 2, L"التقسيم  ·  تقطيع جيجات محددة  ·  إزالة 4GB  ·  اختبار الثبات", L"PARTITION  ·  CUT EXACT GB  ·  REMOVE 4GB DAMAGED ZONE", px, y0, 900, 26, g_f_title);
-    make_lbl_bi(hwnd, 2, L"الحجم (جيجا):", L"Cut Size (GB):", px, y0+40, 120, 22, g_f_bold);
-    g_p_size = make_edit(hwnd, 2, ID_P_SIZE_GB, L"100", px+125, y0+36, 100, 30, 0);
-    make_lbl_bi(hwnd, 2, L"تخطي البداية (GB):", L"Skip Start (GB):", px+245, y0+40, 130, 22, g_f_bold);
-    g_p_skip = make_edit(hwnd, 2, ID_P_SKIP_GB, L"0", px+380, y0+36, 100, 30, 0);
-    make_btn_bi(hwnd, 2, ID_P_CUT_GB,      L"تقطيع الجيجات وفورمات",            L"CUT EXACT GB & FORMAT",       px+500, y0+34, 290, 36, BTN_CRIMSON);
-    make_btn_bi(hwnd, 2, ID_P_RM4G_TAIL,   L"إزالة آخر 4GB + NTFS",             L"REMOVE LAST 4GB + NTFS",      px, y0+84,  260, 44, BTN_AMBER);
-    make_btn_bi(hwnd, 2, ID_P_RM4G_HEAD,   L"تخطي أول 4GB + NTFS",              L"SKIP FIRST 4GB + NTFS",       px+272, y0+84, 260, 44, BTN_AMBER);
-    make_btn_bi(hwnd, 2, ID_P_CLEAN_ALL,   L"مسح شامل clean all",               L"FULL CLEAN ALL (WIPE)",       px+544, y0+84, 246, 44, BTN_CRIMSON);
-    make_btn_bi(hwnd, 2, ID_P_GPT_NTFS,    L"تقسيم GPT + NTFS",                 L"FORCE GPT + NTFS",            px, y0+140, 190, 42, BTN_EMERALD);
-    make_btn_bi(hwnd, 2, ID_P_MBR_NTFS,    L"تقسيم MBR + NTFS",                 L"FORCE MBR + NTFS",            px+202, y0+140, 190, 42, BTN_EMERALD);
-    make_btn_bi(hwnd, 2, ID_P_GPT_EXFAT,   L"تقسيم GPT + exFAT",                L"FORCE GPT + exFAT",           px+404, y0+140, 190, 42, BTN_CYAN);
-    make_btn_bi(hwnd, 2, ID_P_SHOW_PARTS,  L"عرض البارتشنات",                   L"LIST PARTITIONS",             px+606, y0+140, 184, 42, BTN_DARK);
-    make_btn_bi(hwnd, 2, ID_P_PERSIST_WR,  L"1) بصمة ثبات (قبل فصل SanDisk)",   L"1) WRITE PERSISTENCE MARKER", px, y0+194, 390, 42, BTN_CYAN);
-    make_btn_bi(hwnd, 2, ID_P_PERSIST_CHK, L"2) تحقق بعد الفصل (هل نسي؟)",      L"2) CHECK AFTER REPLUG",       px+402, y0+194, 388, 42, BTN_AMBER);
+    /* ===== TAB 2: PARTITION & CUT EXACT GB / BAD SECTOR & SLOW DRIVE ===== */
+    make_lbl_bi(hwnd, 2, L"التقسيم  ·  تقطيع جيجات  ·  باد سيكتور  ·  بطء الهارد", L"PARTITION  ·  CUT GB  ·  BAD SECTOR  ·  SLOW DRIVE", px, y0, 900, 24, g_f_title);
+    make_lbl_bi(hwnd, 2, L"الحجم (جيجا):", L"Cut Size (GB):", px, y0+34, 120, 22, g_f_bold);
+    g_p_size = make_edit(hwnd, 2, ID_P_SIZE_GB, L"100", px+125, y0+30, 100, 28, 0);
+    make_lbl_bi(hwnd, 2, L"تخطي البداية (GB):", L"Skip Start (GB):", px+245, y0+34, 130, 22, g_f_bold);
+    g_p_skip = make_edit(hwnd, 2, ID_P_SKIP_GB, L"0", px+380, y0+30, 100, 28, 0);
+    make_btn_bi(hwnd, 2, ID_P_CUT_GB,       L"تقطيع الجيجات وفورمات",             L"CUT EXACT GB & FORMAT",       px+500, y0+28, 290, 32, BTN_CRIMSON);
+    make_btn_bi(hwnd, 2, ID_P_RM4G_TAIL,    L"إزالة آخر 4GB + NTFS",              L"REMOVE LAST 4GB + NTFS",      px, y0+66,  260, 38, BTN_AMBER);
+    make_btn_bi(hwnd, 2, ID_P_RM4G_HEAD,    L"تخطي أول 4GB + NTFS",               L"SKIP FIRST 4GB + NTFS",       px+272, y0+66, 260, 38, BTN_AMBER);
+    make_btn_bi(hwnd, 2, ID_P_CLEAN_ALL,    L"مسح شامل clean all",                L"FULL CLEAN ALL (WIPE)",       px+544, y0+66, 246, 38, BTN_CRIMSON);
+    make_btn_bi(hwnd, 2, ID_P_GPT_NTFS,     L"تقسيم GPT + NTFS",                  L"FORCE GPT + NTFS",            px, y0+110, 190, 36, BTN_EMERALD);
+    make_btn_bi(hwnd, 2, ID_P_MBR_NTFS,     L"تقسيم MBR + NTFS",                  L"FORCE MBR + NTFS",            px+202, y0+110, 190, 36, BTN_EMERALD);
+    make_btn_bi(hwnd, 2, ID_P_GPT_EXFAT,    L"تقسيم GPT + exFAT",                 L"FORCE GPT + exFAT",           px+404, y0+110, 190, 36, BTN_CYAN);
+    make_btn_bi(hwnd, 2, ID_P_SHOW_PARTS,   L"عرض البارتشنات",                    L"LIST PARTITIONS",             px+606, y0+110, 184, 36, BTN_DARK);
+    make_btn_bi(hwnd, 2, ID_P_PERSIST_WR,   L"1) بصمة ثبات (قبل فصل SanDisk)",    L"1) WRITE PERSISTENCE MARKER", px, y0+152, 390, 36, BTN_CYAN);
+    make_btn_bi(hwnd, 2, ID_P_PERSIST_CHK,  L"2) تحقق بعد الفصل (هل نسي؟)",       L"2) CHECK AFTER REPLUG",       px+402, y0+152, 388, 36, BTN_AMBER);
+    make_btn_bi(hwnd, 2, ID_P_SURFACE_HTML, L"فحص الباد سيكتور (خريطة HTML)",     L"BAD-SECTOR SCAN (HTML MAP)",  px, y0+194, 260, 38, BTN_CRIMSON);
+    make_btn_bi(hwnd, 2, ID_P_BADSEC_FIX,   L"إصلاح باد سيكتور (chkdsk /r)",      L"FIX BAD SECTORS (chkdsk /r)", px+272, y0+194, 260, 38, BTN_EMERALD);
+    make_btn_bi(hwnd, 2, ID_P_SLOW_HDD,     L"إصلاح بطء HDD (أداء+Defrag)",       L"SLOW HDD FIX (PWR+DEFRAG)",   px+544, y0+194, 246, 38, BTN_AMBER);
+    make_btn_bi(hwnd, 2, ID_P_SLOW_SSD,     L"إصلاح بطء SSD (TRIM/ReTrim)",       L"SLOW SSD FIX (TRIM/RETRIM)",  px, y0+238, 390, 36, BTN_CYAN);
+    make_btn_bi(hwnd, 2, ID_P_SATA_DIAG,    L"فحص SATA/AHCI/RAID الداخلي",        L"INTERNAL SATA/AHCI CHECK",    px+402, y0+238, 388, 36, BTN_DARK);
 
     /* ===== TAB 3: SAFE / ROM MODE (REAL NATIVE C .bin / FULL ROM / FLASH) ===== */
     make_lbl_bi(hwnd, 3, L"سفتي مود / ROM  ·  سحب .bin و ROM حقيقي (ON -> Safe)  ·  زرع ROM", L"SAFE / ROM MODE  ·  REAL .bin & FULL ROM DUMP  ·  FLASH ROM", px, y0, 920, 26, g_f_title);
@@ -1512,17 +1733,23 @@ static void build_ui(HWND hwnd) {
     make_btn_bi(hwnd, 5, ID_RC_CHKDSK,   L"فحص CHKDSK آمن",          L"CHKDSK READ-ONLY",      px+384, y0+188, 170, 40, BTN_DARK);
     make_btn_bi(hwnd, 5, ID_RC_PHOTOREC, L"فتح TestDisk / PhotoRec", L"OPEN TESTDISK/PHOTOREC",px+566, y0+188, 168, 40, BTN_CYAN);
 
-    /* ===== TAB 6: FIRMWARE & HEALTH ===== */
-    make_lbl_bi(hwnd, 6, L"مختبر السوفت والهيلث  ·  تصليح FW  ·  مقارنة  ·  SMART", L"FIRMWARE LAB  ·  DONOR REPAIR  ·  HEX  ·  DIFF  ·  SMART", px, y0, 900, 26, g_f_title);
-    make_btn_bi(hwnd, 6, ID_F_REPAIR_FW, L"تصليح ملف FW (سليم + تالف)",      L"SMART FW REPAIR (DONOR+BAD)", px, y0+38,  290, 48, BTN_EMERALD);
-    make_btn_bi(hwnd, 6, ID_F_PULL_BIN,  L"سحب .bin حقيقي (ON->Safe)",       L"PULL .bin (ON->SAFE)",        px+304, y0+38, 240, 48, BTN_CYAN);
-    make_btn_bi(hwnd, 6, ID_F_PULL_ROM,  L"سحب ROM كامل (ON->Safe)",         L"PULL FULL ROM (ON->SAFE)",    px+556, y0+38, 255, 48, BTN_CYAN);
-    make_btn_bi(hwnd, 6, ID_F_FLASH_ROM, L"زرع ملف ROM كامل",                L"FLASH FULL ROM FILE",         px, y0+98, 265, 46, BTN_CRIMSON);
-    make_btn_bi(hwnd, 6, ID_F_CMP_HTML,  L"مقارنة ملفين (رسم بياني HTML)",   L"COMPARE A vs B (HTML CHART)", px+278, y0+98, 265, 46, BTN_AMBER);
-    make_btn_bi(hwnd, 6, ID_F_HEX,       L"عرض الهيكس (Hex Viewer)",         L"HEX HEADER INSPECTOR",        px+556, y0+98, 255, 46, BTN_DARK);
-    make_btn_bi(hwnd, 6, ID_F_SMART_TXT, L"حفظ SMART كملف (.txt)",           L"EXPORT SMART (.txt)",         px, y0+156, 265, 42, BTN_DARK);
-    make_btn_bi(hwnd, 6, ID_F_SMART_CSV, L"حفظ SMART كجدول (.csv)",          L"EXPORT SMART (.csv)",         px+278, y0+156, 265, 42, BTN_DARK);
-    make_btn_bi(hwnd, 6, ID_F_CHECK_FW,  L"معلومات الفيرموير المخزنة",       L"STORAGE FW INFO",             px+556, y0+156, 255, 42, BTN_DARK);
+    /* ===== TAB 6: FIRMWARE, HEALTH & HONEST SSD LIFE ===== */
+    make_lbl_bi(hwnd, 6, L"مختبر السوفت والهيلث  ·  حقيقة صحة SSD  ·  حجز 10% OP  ·  SATA", L"FIRMWARE & HEALTH  ·  HONEST SSD WEAR  ·  10% OP  ·  SATA", px, y0, 920, 24, g_f_title);
+    make_btn_bi(hwnd, 6, ID_F_REPAIR_FW,    L"تصليح ملف FW (سليم + تالف)",      L"SMART FW REPAIR (DONOR+BAD)", px, y0+30,  290, 42, BTN_EMERALD);
+    make_btn_bi(hwnd, 6, ID_F_PULL_BIN,     L"سحب .bin حقيقي (ON->Safe)",       L"PULL .bin (ON->SAFE)",        px+304, y0+30, 240, 42, BTN_CYAN);
+    make_btn_bi(hwnd, 6, ID_F_PULL_ROM,     L"سحب ROM كامل (ON->Safe)",         L"PULL FULL ROM (ON->SAFE)",    px+556, y0+30, 255, 42, BTN_CYAN);
+    make_btn_bi(hwnd, 6, ID_F_FLASH_ROM,    L"زرع ملف ROM كامل",                L"FLASH FULL ROM FILE",         px, y0+78,  265, 40, BTN_CRIMSON);
+    make_btn_bi(hwnd, 6, ID_F_CMP_HTML,     L"مقارنة ملفين (رسم بياني HTML)",   L"COMPARE A vs B (HTML CHART)", px+278, y0+78, 265, 40, BTN_AMBER);
+    make_btn_bi(hwnd, 6, ID_F_HEX,          L"عرض الهيكس (Hex Viewer)",         L"HEX HEADER INSPECTOR",        px+556, y0+78, 255, 40, BTN_DARK);
+    make_btn_bi(hwnd, 6, ID_F_SMART_TXT,    L"حفظ SMART كملف (.txt)",           L"EXPORT SMART (.txt)",         px, y0+124, 265, 38, BTN_DARK);
+    make_btn_bi(hwnd, 6, ID_F_SMART_CSV,    L"حفظ SMART كجدول (.csv)",          L"EXPORT SMART (.csv)",         px+278, y0+124, 265, 38, BTN_DARK);
+    make_btn_bi(hwnd, 6, ID_F_CHECK_FW,     L"معلومات الفيرموير المخزنة",       L"STORAGE FW INFO",             px+556, y0+124, 255, 38, BTN_DARK);
+    make_btn_bi(hwnd, 6, ID_F_SSD_VERDICT,  L"تقييم صحة SSD الحقيقي (صادق)",    L"HONEST SSD WEAR VERDICT",     px, y0+168, 265, 42, BTN_EMERALD);
+    make_btn_bi(hwnd, 6, ID_F_SSD_OP10,     L"تثبيت عمر SSD (حجز 10% OP)",      L"SSD STABILIZE (10% OP)",      px+278, y0+168, 265, 42, BTN_AMBER);
+    make_btn_bi(hwnd, 6, ID_F_SURFACE_HTML, L"خريطة الباد سيكتور (HTML)",       L"SURFACE LATENCY MAP (HTML)",  px+556, y0+168, 255, 42, BTN_CRIMSON);
+    make_btn_bi(hwnd, 6, ID_F_SATA_DIAG,    L"فحص SATA/AHCI/RAID الداخلي",      L"INTERNAL SATA/AHCI CHECK",    px, y0+216, 265, 38, BTN_CYAN);
+    make_btn_bi(hwnd, 6, ID_F_SLOW_SSD,     L"إصلاح بطء SSD (TRIM/ReTrim)",     L"SLOW SSD FIX (TRIM/RETRIM)",  px+278, y0+216, 265, 38, BTN_CYAN);
+    make_btn_bi(hwnd, 6, ID_F_SLOW_HDD,     L"إصلاح بطء HDD (أداء+Defrag)",     L"SLOW HDD FIX (PWR+DEFRAG)",   px+556, y0+216, 255, 38, BTN_DARK);
 
     /* ===== TAB 7: BATTERY LAB ===== */
     make_lbl_bi(hwnd, 7, L"مختبر بطاريات اللاب توب  ·  الصحة  ·  تقرير HTML", L"LAPTOP BATTERY LAB  ·  WMI  ·  HEALTH  ·  HTML REPORT", px, y0, 900, 26, g_f_title);
@@ -1705,6 +1932,11 @@ static void handle_command(HWND hwnd, WPARAM wp) {
     case ID_P_GPT_EXFAT: if (d && !d->is_os_disk) { char c[512]; snprintf(c, sizeof(c), "powershell -NoProfile -Command \"Clear-Disk -Number %d -RemoveData -RemoveOEM -Confirm:$false; Initialize-Disk -Number %d -PartitionStyle GPT; New-Partition -DiskNumber %d -UseMaximumSize -AssignDriveLetter | Format-Volume -FileSystem exFAT -NewFileSystemLabel 'GENIUS' -Confirm:$false\"", d->index, d->index, d->index); launch_cmd(c); } break;
     case ID_P_CLEAN_ALL: if (d && !d->is_os_disk && MessageBoxW(hwnd, g_lang ? L"Run diskpart CLEAN ALL?" : L"تشغيل diskpart CLEAN ALL ومسح كل القطاعات؟", L"EGENIUS v3.8", MB_YESNO|MB_ICONWARNING) == IDYES) { char c[256]; snprintf(c, sizeof(c), "cmd /c \"(echo select disk %d & echo attributes disk clear readonly & echo clean all) | diskpart\"", d->index); launch_cmd(c); } break;
     case ID_P_SHOW_PARTS: if (d) { char c[256]; snprintf(c, sizeof(c), "powershell -NoProfile -Command \"Get-Partition -DiskNumber %d | Format-Table PartitionNumber,DriveLetter,Offset,Size,Type -AutoSize\"", d->index); launch_cmd(c); } break;
+    case ID_P_SURFACE_HTML: case ID_F_SURFACE_HTML: win_surface_scan_html(d); break;
+    case ID_P_BADSEC_FIX: { char c[128]; snprintf(c, sizeof(c), "chkdsk %c: /f /r /x", ltr); launch_cmd(c); break; }
+    case ID_P_SLOW_HDD: case ID_F_SLOW_HDD: win_slow_hdd_fix(d, ltr); break;
+    case ID_P_SLOW_SSD: case ID_F_SLOW_SSD: win_slow_ssd_fix(d, ltr); break;
+    case ID_P_SATA_DIAG: case ID_F_SATA_DIAG: win_sata_diag(); break;
 
     /* Tab 3: Safe / ROM Mode */
     case ID_R_PULL_BIN_ON: case ID_F_PULL_BIN: win_dump_on_or_safe(d, 0, 0); break;
@@ -1748,6 +1980,8 @@ static void handle_command(HWND hwnd, WPARAM wp) {
     case ID_F_SMART_TXT: if (d) { char c[400]; snprintf(c, sizeof(c), "powershell -NoProfile -Command \"Get-PhysicalDisk -DeviceNumber %d | Get-StorageReliabilityCounter | Format-List | Tee-Object C:\\Genius_SMART_disk%d.txt\"", d->index, d->index); launch_cmd(c); } break;
     case ID_F_SMART_CSV: if (d) { char c[400]; snprintf(c, sizeof(c), "powershell -NoProfile -Command \"Get-PhysicalDisk -DeviceNumber %d | Get-StorageReliabilityCounter | Export-Csv -NoTypeInformation C:\\Genius_SMART_disk%d.csv; Write-Output 'Saved CSV'\"", d->index, d->index); launch_cmd(c); } break;
     case ID_F_CHECK_FW: if (d) { char c[320]; snprintf(c, sizeof(c), "powershell -NoProfile -Command \"Get-PhysicalDisk -DeviceNumber %d | Get-StorageFirmwareInformation -EA Continue | Format-List\"", d->index); launch_cmd(c); } break;
+    case ID_F_SSD_VERDICT: win_ssd_health_verdict(d); break;
+    case ID_F_SSD_OP10: win_ssd_overprovision_10(d); break;
 
     /* Tab 7: Battery */
     case ID_B_SCAN: win_bat_scan(); break;
