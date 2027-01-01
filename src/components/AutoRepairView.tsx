@@ -596,6 +596,83 @@ echo "AUTO-REPAIR COMPLETED FOR $DEV (${family.shortLabel})!"`;
           </div>
         </div>
       </section>
+
+      {/* Built-In Controller Hardware Reset & 5-Zone Direct Write Probe */}
+      <section className="rounded-xl border border-rose-500/50 bg-white dark:bg-[#120D12] p-5 space-y-4">
+        <div className="space-y-1">
+          <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">
+            محرك فك الأقفال وإعادة ضبط المتحكم المدمج (بدون MPTool خارجي) · 5-Zone Write Probe
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
+            أدوات منخفضة المستوى مدمجة داخل برنامجنا مباشرة (مفيدة جداً لحالات مثل{' '}
+            <strong className="code-ltr">LITEONIT LCM-128M3S / FW: WQDA</strong> أو أي SSD يرفض الكتابة عند 0 MiB
+            أو تعود أقسامه تلقائياً بسبب قفل FTL Read-Only أو تآكل NAND).
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-sky-400">
+              1) فحص ATA Lock / Frozen / HPA / DCO + اختبار كتابة 5 مناطق (O_DIRECT)
+            </div>
+            <CodeBlock
+              code={`# Linux Root — Full ATA Lock / Frozen / HPA / DCO & kernel error probe
+sudo hdparm -I "${devicePath}" | grep -iE 'model|firmware|enabled|locked|frozen|expired|security|sanitize|trim'
+sudo hdparm -N "${devicePath}"
+sudo hdparm --dco-identify "${devicePath}" 2>/dev/null || true
+sudo blockdev --getro "${devicePath}"
+dmesg | grep -iE "$(basename "${devicePath}")|write protect|I/O error|FPDMA|COMRESET" | tail -n 20
+
+# Direct 5-Zone Write Probe (0 / 4GB / 8GB / Mid / End — skips cache!)
+TOT_MB=$(( $(sudo blockdev --getsz "${devicePath}") / 2048 ))
+for OFF in 0 4096 8192 $(( TOT_MB / 2 )) $(( TOT_MB - 64 )); do
+  [ "$OFF" -lt 0 ] && continue; [ "$OFF" -ge "$TOT_MB" ] && continue
+  if sudo dd if=/dev/zero of="${devicePath}" bs=1M count=1 seek="$OFF" oflag=direct conv=fsync status=none 2>/dev/null; then
+    echo "[PASS] Write OK @ \${OFF} MiB"
+  else
+    echo "[FAIL] I/O Write BLOCKED @ \${OFF} MiB"
+  fi
+done`}
+              title="ata_probe_and_5zone_write"
+              language="bash"
+              maxHeightClass="max-h-60"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-rose-400">
+              2) إعادة ضبط المتحكم هاردوير (blkdiscard / Sanitize / ATA Enhanced Erase)
+            </div>
+            <CodeBlock
+              code={`# DESTRUCTIVE — Direct SATA cable recommended (USB bridges often block ATA commands)
+DEV="${devicePath}"
+sudo umount \${DEV}?* 2>/dev/null || true
+sudo blockdev --setrw "$DEV" 2>/dev/null || true
+
+# Step A: Full NAND discard
+sudo blkdiscard -f -v "$DEV" 2>/dev/null || true
+
+# Step B: NVMe Sanitize or ATA Sanitize Block Erase
+if [[ "$DEV" == *nvme* ]]; then
+  sudo nvme sanitize "$DEV" --sanact=2 2>/dev/null || sudo nvme format "$DEV" --ses=1 --force 2>/dev/null || true
+else
+  sudo hdparm --yes-i-know-what-i-am-doing --sanitize-block-erase "$DEV" 2>/dev/null || true
+  # Step C: ATA Security Erase Enhanced (if NOT frozen; if frozen: suspend 5s & wake!)
+  if sudo hdparm -I "$DEV" 2>/dev/null | grep -q "not[[:space:]]*frozen"; then
+    sudo hdparm --user-master u --security-set-pass GENIUS "$DEV" && \\
+    sudo hdparm --user-master u --security-erase-enhanced GENIUS "$DEV"
+  fi
+fi
+
+# Final persistence verify @ 0 MiB
+sudo dd if=/dev/zero of="$DEV" bs=1M count=1 oflag=direct conv=fsync status=none && echo "[OK] Controller accepts writes!" || echo "[LOCKED] Firmware permanent Read-Only."`}
+              title="controller_hardware_reset"
+              language="bash"
+              maxHeightClass="max-h-60"
+            />
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

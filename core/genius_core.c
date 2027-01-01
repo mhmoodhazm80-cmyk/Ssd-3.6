@@ -114,14 +114,22 @@ static void classify_drive(GeniusDriveInfo *d) {
 int genius_run_shell_cmd(const char *cmd, GeniusLogCallback log_cb, void *ud) {
     if (!cmd || !cmd[0]) return -1;
 #ifdef _WIN32
-    char header[1024];
-    snprintf(header, sizeof(header), "> %.1018s", cmd);
-    emit_log(log_cb, ud, header);
-    return system(cmd);
+    emit_log(log_cb, ud, "────────────────────────────────────────");
+    FILE *p = _popen(cmd, "r");
+    if (!p) { emit_log(log_cb, ud, "[ERROR] Failed to launch command"); return -1; }
+    char line[512];
+    while (fgets(line, sizeof(line), p)) {
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) line[--len] = '\0';
+        if (len > 0) emit_log(log_cb, ud, line);
+    }
+    int rc = _pclose(p);
+    char tail[96];
+    snprintf(tail, sizeof(tail), rc == 0 ? "[DONE] Completed cleanly (exit = 0)" : "[FAIL] Finished with code = %d", rc);
+    emit_log(log_cb, ud, tail);
+    return rc;
 #else
-    char header[1024];
-    snprintf(header, sizeof(header), "> %.1018s", cmd);
-    emit_log(log_cb, ud, header);
+    emit_log(log_cb, ud, "────────────────────────────────────────");
     FILE *p = popen(cmd, "r");
     if (!p) { emit_log(log_cb, ud, "[ERROR] popen failed"); return -1; }
     char line[512];
@@ -132,7 +140,7 @@ int genius_run_shell_cmd(const char *cmd, GeniusLogCallback log_cb, void *ud) {
     }
     int rc = pclose(p);
     char tail[96];
-    snprintf(tail, sizeof(tail), "[DONE] exit code = %d", rc);
+    snprintf(tail, sizeof(tail), rc == 0 ? "[DONE] Completed cleanly (exit = 0)" : "[FAIL] Finished with code = %d", rc);
     emit_log(log_cb, ud, tail);
     return rc;
 #endif

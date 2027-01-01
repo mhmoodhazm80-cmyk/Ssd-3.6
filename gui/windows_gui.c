@@ -138,6 +138,7 @@
 #define ID_F_SATA_DIAG     2613
 #define ID_F_SLOW_SSD      2614
 #define ID_F_SLOW_HDD      2615
+#define ID_F_HW_PROBE      2616
 
 /* Tab 7: Battery Lab */
 #define ID_B_SCAN          2701
@@ -574,6 +575,13 @@ static void match_drive_db(GeniusDriveInfo *d, DbProfile *p) {
         p->fault_ar = L"احتمال عالي: قفل Read-Only أو نسيان التقسيم بعد الفصل (FTL Panic / NAND EOL)"; p->fault_en = L"High risk: Read-Only lock or Amnesia/Reverts on replug (FTL Panic / NAND EOL)";
         p->btns_ar = L"1) تبويب 1: اكتب بصمة اختبار الثبات ثم افصل وافحص  2) تبويب 7: SMART Health  3) تبويب 3: إزالة Read-Only / 4GB";
         p->btns_en = L"1) Tab 1: Write Persistence Test -> unplug -> Check  2) Tab 7: SMART Health  3) Tab 3: Clear RO / 4GB";
+    } else if (strstr(mlow, "liteon") || strstr(mlow, "128m3s") || strstr(mlow, "wqda") || strstr(mlow, "plextor")) {
+        p->ctrl_ar = L"Marvell 88SS9174 / 88SS9187 (Lite-On)"; p->ctrl_en = L"Marvell 88SS9174 / 88SS9187 (Lite-On)";
+        p->pcb_ar = L"بوردة Marvell / Lite-On — يفضّل SATA مباشر على البوردة"; p->pcb_en = L"Marvell/Lite-On PCB — connect direct SATA to motherboard";
+        p->rom_ar = L"OEM Signed FW (.bin)"; p->rom_en = L"OEM Signed FW (.bin)";
+        p->fault_ar = L"افحص عداد Wear الخام وقفل Read-Only (البارتشنات بترجع أو EIO عند 0 MiB)"; p->fault_en = L"Check raw Wear_Leveling_Count + Read-Only lock (partitions snap back / EIO 0 MiB)";
+        p->btns_ar = L"1) تبويب 7: فحص الكتابة المباشرة (5 مناطق)  2) تبويب 7: تقييم صحة SSD الحقيقي  3) تبويب 7: حجز 10% OP";
+        p->btns_en = L"1) Tab 7: 5-Zone Write Probe  2) Tab 7: Honest SSD Wear Verdict  3) Tab 7: 10% OP Reserve";
     } else if (strstr(mlow, "sm2258") || strstr(mlow, "sm2259") || strstr(mlow, "bx500") || strstr(mlow, "su650")) {
         p->ctrl_ar = L"Silicon Motion SM2258XT / SM2259XT"; p->ctrl_en = L"Silicon Motion SM2258XT / SM2259XT";
         p->pcb_ar = L"بوردة SMI (نقاط القفلة مكتوب عليها R أو ROM)"; p->pcb_en = L"SMI PCB (look for R / ROM short pads)";
@@ -1284,6 +1292,73 @@ static void win_sata_diag(void) {
     launch_cmd("powershell -NoProfile -Command \"Write-Output '=== OS BOOT DISK ==='; Get-Partition | Where-Object {$_.DriveLetter -eq $env:SystemDrive[0]} | Select-Object DiskNumber,PartitionNumber,DriveLetter,Size | Format-Table -AutoSize; Write-Output '=== ALL PHYSICAL DISKS (INTERNAL + USB) ==='; Get-Disk | Select-Object Number,FriendlyName,BusType,PartitionStyle,IsReadOnly,IsBoot,@{N='GB';E={[math]::Round($_.Size/1GB,1)}} | Format-Table -AutoSize; Write-Output '=== SATA / AHCI / RAID CONTROLLERS ==='; Get-PnpDevice -Class SCSIAdapter,HDC -PresentOnly | Select-Object Status,Class,FriendlyName | Format-Table -AutoSize; Write-Output 'TIP: If internal SATA is missing in BIOS RAID/Intel RST mode, switch to AHCI or install Intel RST VMD driver.'\"");
 }
 
+/* ===== Built-In Native 5-Zone Direct Write Probe (0 / 4GB / 8GB / Mid / End) ===== */
+static void win_hw_write_probe(GeniusDriveInfo *d) {
+    if (!d || d->is_os_disk) {
+        log_bi("[حماية] ممنوع الفحص على قرص النظام! اختر هارد ثانوي.", "[PROTECTED] OS disk blocked! Select a secondary drive.");
+        return;
+    }
+    if (MessageBoxW(g_hwnd_main,
+            g_lang ? L"Run direct unbuffered write probe (64KB zeros) at 0 / 4GB / 8GB / Mid / End on target drive?"
+                   : L"تشغيل فحص الكتابة المباشرة (64KB أصفار بدون كاش) عند 0 / 4GB / 8GB / المنتصف / النهاية؟",
+            L"EGENIUS NEMESIS v3.8", MB_YESNO | MB_ICONWARNING) != IDYES) return;
+    wchar_t devp[64];
+    swprintf(devp, 63, L"\\\\.\\PhysicalDrive%d", d->index);
+    HANDLE hd = CreateFileW(devp, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                            NULL, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH, NULL);
+    if (hd == INVALID_HANDLE_VALUE) {
+        DWORD err = GetLastError();
+        char em[320];
+        snprintf(em, sizeof(em),
+                 g_lang ? "[FAIL] Cannot open PhysicalDrive%d for write (code %lu). Run as Admin or controller is Read-Only!"
+                        : "[فشل] تعذر فتح القرص %d للكتابة (كود %lu). شغّل كمسؤول أو الكنترولر قافل Read-Only!",
+                 d->index, (unsigned long)err);
+        append_log_w(em);
+        return;
+    }
+    const DWORD CH = 65536;
+    unsigned char *z = (unsigned char *)VirtualAlloc(NULL, CH, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!z) { CloseHandle(hd); return; }
+    unsigned long long sz = (unsigned long long)d->size_bytes;
+    unsigned long long offsets[5] = {
+        0ULL,
+        4ULL * 1024ULL * 1024ULL * 1024ULL,
+        8ULL * 1024ULL * 1024ULL * 1024ULL,
+        (sz / 2ULL) & ~4095ULL,
+        (sz > 64ULL * 1024ULL * 1024ULL) ? ((sz - 32ULL * 1024ULL * 1024ULL) & ~4095ULL) : 0ULL
+    };
+    int ok_cnt = 0, fail_cnt = 0;
+    for (int i = 0; i < 5; i++) {
+        if (i > 0 && offsets[i] >= sz) continue;
+        LARGE_INTEGER li; li.QuadPart = (LONGLONG)offsets[i];
+        SetFilePointerEx(hd, li, NULL, FILE_BEGIN);
+        DWORD wr = 0;
+        BOOL ok = WriteFile(hd, z, CH, &wr, NULL);
+        char line[200];
+        if (ok && wr == CH) {
+            ok_cnt++;
+            snprintf(line, sizeof(line), g_lang ? "[OK] Direct write succeeded at %.1f GB" : "[نجح] الكتابة المباشرة نجحت عند %.1f GB",
+                     (double)offsets[i] / (1024.0 * 1024.0 * 1024.0));
+        } else {
+            fail_cnt++;
+            snprintf(line, sizeof(line), g_lang ? "[FAIL] Write rejected (code %lu) at %.1f GB" : "[فشل] رفض الكتابة (كود %lu) عند %.1f GB",
+                     (unsigned long)GetLastError(), (double)offsets[i] / (1024.0 * 1024.0 * 1024.0));
+        }
+        append_log_w(line);
+    }
+    VirtualFree(z, 0, MEM_RELEASE);
+    CloseHandle(hd);
+    if (ok_cnt == 0 && fail_cnt > 0)
+        log_bi("VERDICT: الهارد كله مقفول Read-Only من جوه الكنترولر (FTL Panic / NAND EOL) — الفورمات مش هيثبت!",
+               "VERDICT: LOCKED_ALL — Controller rejected every direct write (FTL Panic / NAND EOL)!");
+    else if (ok_cnt > 0 && fail_cnt > 0)
+        log_bi("VERDICT: تلف جزئي فقط! بعض المناطق بتكتب عادي — استخدم تقطيع الجيجات لتخطي المنطقة التالفة.",
+               "VERDICT: PARTIAL_DAMAGE — Some zones still write cleanly! Use Cut GB / Skip damaged range.");
+    else
+        log_bi("VERDICT: [PASS] الهارد بيقبل كتابة مباشرة في كل المناطق!",
+               "VERDICT: [PASS] Drive accepts direct unbuffered writes across all zones!");
+}
+
 static void win_flash_rom_file(GeniusDriveInfo *d) {
     if (!d || d->is_os_disk) return;
     wchar_t wrom[MAX_PATH];
@@ -1747,9 +1822,10 @@ static void build_ui(HWND hwnd) {
     make_btn_bi(hwnd, 6, ID_F_SSD_VERDICT,  L"تقييم صحة SSD الحقيقي (صادق)",    L"HONEST SSD WEAR VERDICT",     px, y0+168, 265, 42, BTN_EMERALD);
     make_btn_bi(hwnd, 6, ID_F_SSD_OP10,     L"تثبيت عمر SSD (حجز 10% OP)",      L"SSD STABILIZE (10% OP)",      px+278, y0+168, 265, 42, BTN_AMBER);
     make_btn_bi(hwnd, 6, ID_F_SURFACE_HTML, L"خريطة الباد سيكتور (HTML)",       L"SURFACE LATENCY MAP (HTML)",  px+556, y0+168, 255, 42, BTN_CRIMSON);
-    make_btn_bi(hwnd, 6, ID_F_SATA_DIAG,    L"فحص SATA/AHCI/RAID الداخلي",      L"INTERNAL SATA/AHCI CHECK",    px, y0+216, 265, 38, BTN_CYAN);
-    make_btn_bi(hwnd, 6, ID_F_SLOW_SSD,     L"إصلاح بطء SSD (TRIM/ReTrim)",     L"SLOW SSD FIX (TRIM/RETRIM)",  px+278, y0+216, 265, 38, BTN_CYAN);
-    make_btn_bi(hwnd, 6, ID_F_SLOW_HDD,     L"إصلاح بطء HDD (أداء+Defrag)",     L"SLOW HDD FIX (PWR+DEFRAG)",   px+556, y0+216, 255, 38, BTN_DARK);
+    make_btn_bi(hwnd, 6, ID_F_SATA_DIAG,    L"فحص SATA/AHCI/RAID الداخلي",      L"INTERNAL SATA/AHCI CHECK",    px, y0+216, 200, 38, BTN_CYAN);
+    make_btn_bi(hwnd, 6, ID_F_SLOW_SSD,     L"بطء SSD (TRIM/ReTrim)",           L"SLOW SSD (TRIM/RETRIM)",      px+208, y0+216, 195, 38, BTN_CYAN);
+    make_btn_bi(hwnd, 6, ID_F_SLOW_HDD,     L"بطء HDD (أداء+Defrag)",           L"SLOW HDD (PWR+DEFRAG)",       px+411, y0+216, 195, 38, BTN_DARK);
+    make_btn_bi(hwnd, 6, ID_F_HW_PROBE,     L"فحص كتابة 5 مناطق (O_DIRECT)",    L"5-ZONE WRITE PROBE",          px+614, y0+216, 197, 38, BTN_AMBER);
 
     /* ===== TAB 7: BATTERY LAB ===== */
     make_lbl_bi(hwnd, 7, L"مختبر بطاريات اللاب توب  ·  الصحة  ·  تقرير HTML", L"LAPTOP BATTERY LAB  ·  WMI  ·  HEALTH  ·  HTML REPORT", px, y0, 900, 26, g_f_title);
@@ -1982,6 +2058,7 @@ static void handle_command(HWND hwnd, WPARAM wp) {
     case ID_F_CHECK_FW: if (d) { char c[320]; snprintf(c, sizeof(c), "powershell -NoProfile -Command \"Get-PhysicalDisk -DeviceNumber %d | Get-StorageFirmwareInformation -EA Continue | Format-List\"", d->index); launch_cmd(c); } break;
     case ID_F_SSD_VERDICT: win_ssd_health_verdict(d); break;
     case ID_F_SSD_OP10: win_ssd_overprovision_10(d); break;
+    case ID_F_HW_PROBE: win_hw_write_probe(d); break;
 
     /* Tab 7: Battery */
     case ID_B_SCAN: win_bat_scan(); break;
@@ -2067,15 +2144,15 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_hwnd_main = hwnd;
         INITCOMMONCONTROLSEX ic = { sizeof(ic), ICC_PROGRESS_CLASS };
         InitCommonControlsEx(&ic);
-        g_bg_brush   = CreateSolidBrush(RGB(6, 6, 8));
-        g_side_brush = CreateSolidBrush(RGB(12, 12, 18));
-        g_card_brush = CreateSolidBrush(RGB(18, 18, 26));
-        g_log_brush  = CreateSolidBrush(RGB(8, 10, 14));
+        g_bg_brush   = CreateSolidBrush(RGB(7, 8, 13));
+        g_side_brush = CreateSolidBrush(RGB(12, 14, 21));
+        g_card_brush = CreateSolidBrush(RGB(17, 20, 30));
+        g_log_brush  = CreateSolidBrush(RGB(8, 10, 15));
 
-        g_f_ui     = CreateFontW(15, 0, 0, 0, FW_NORMAL,   FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-        g_f_bold   = CreateFontW(14, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-        g_f_title  = CreateFontW(20, 0, 0, 0, FW_BOLD,     FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-        g_f_mono   = CreateFontW(14, 0, 0, 0, FW_NORMAL,   FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Consolas");
+        g_f_ui     = CreateFontW(16, 0, 0, 0, FW_NORMAL,   FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+        g_f_bold   = CreateFontW(15, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+        g_f_title  = CreateFontW(21, 0, 0, 0, FW_BOLD,     FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+        g_f_mono   = CreateFontW(15, 0, 0, 0, FW_NORMAL,   FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Consolas");
         g_f_splash = CreateFontW(30, 0, 0, 0, FW_BOLD,     FALSE, FALSE, FALSE, ARABIC_CHARSET,  0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
 
         load_lang_pref();

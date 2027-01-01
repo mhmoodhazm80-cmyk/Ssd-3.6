@@ -19,46 +19,46 @@ static const char *GREETING_UTF8  = "جينس يرحب بك";
 static const char *COUNTDOWN_UTF8 = "سيتم فتح عالمك خلال";
 
 static const char *APP_CSS =
-  "window, dialog { background-color: #09090B; color: #F4F4F5; font-family: sans-serif; }"
-  "window.rec-win { background-color: #050507; color: #E4E4E7; }"
-  ".sidebar { background-color: #0F0F13; border-left: 1px solid #27272A; border-right: 1px solid #27272A; padding: 8px; }"
-  ".topbar { background-color: #111116; border-bottom: 2px solid #DC2626; padding: 8px 12px; }"
-  ".rec-topbar { background-color: #080C0B; border-bottom: 2px solid #10B981; padding: 10px 14px; }"
-  ".card { background-color: #121217; border: 1px solid #27272A; border-radius: 10px; padding: 12px; }"
-  ".card-red { background-color: #160C0E; border: 1px solid #7F1D1D; border-radius: 10px; padding: 12px; }"
-  ".rec-card { background-color: #0A0D0E; border: 1px solid #1E293B; border-radius: 10px; padding: 12px; }"
-  ".rec-card-em { background-color: #061310; border: 1px solid #065F46; border-radius: 10px; padding: 10px; }"
-  ".kpi-val { color: #EF4444; font-size: 18px; font-weight: bold; }"
-  ".kpi-em { color: #10B981; font-size: 16px; font-weight: bold; }"
-  ".kpi-am { color: #F59E0B; font-size: 16px; font-weight: bold; }"
-  ".kpi-lbl { color: #A1A1AA; font-size: 11px; }"
-  ".section-title { color: #F4F4F5; font-size: 16px; font-weight: bold; }"
-  ".section-sub { color: #A1A1AA; font-size: 11px; }"
-  ".splash-title { color: #FFFFFF; font-size: 22px; font-weight: bold; }"
-  ".splash-cd { color: #EF4444; font-size: 19px; font-weight: bold; }"
-  "button { background-image: none; background-color: #1A1A22; color: #F4F4F5; border: 1px solid #3F3F46; border-radius: 7px; padding: 6px 8px; font-size: 12px; font-weight: 600; }"
-  "button:hover { background-color: #27272F; border-color: #DC2626; }"
-  "button.btn-red { background-image: none; background-color: #DC2626; color: #FFFFFF; border: 1px solid #EF4444; }"
-  "button.btn-red:hover { background-color: #B91C1C; }"
-  "button.rec-btn-em { background-image: none; background-color: #059669; color: #FFFFFF; border: 1px solid #10B981; }"
+  "window, dialog { background-color: #07080D; color: #F8FAFC; font-family: 'Segoe UI', 'Noto Sans Arabic', sans-serif; font-size: 13px; }"
+  "window.rec-win { background-color: #05070A; color: #F1F5F9; }"
+  ".sidebar { background-color: #0C0E15; border-left: 1px solid #232838; border-right: 1px solid #232838; padding: 10px 8px; }"
+  ".topbar { background-color: #0E1119; border-bottom: 2px solid #E11D48; padding: 10px 14px; }"
+  ".rec-topbar { background-color: #07110F; border-bottom: 2px solid #10B981; padding: 10px 14px; }"
+  ".card { background-color: #11141E; border: 1px solid #262C3D; border-radius: 12px; padding: 14px; }"
+  ".card-red { background-color: #160D12; border: 1px solid #881337; border-radius: 12px; padding: 12px 14px; }"
+  ".rec-card { background-color: #0B1014; border: 1px solid #1E293B; border-radius: 12px; padding: 12px; }"
+  ".rec-card-em { background-color: #061511; border: 1px solid #047857; border-radius: 12px; padding: 12px; }"
+  ".kpi-val { color: #FB7185; font-size: 20px; font-weight: bold; }"
+  ".kpi-em { color: #34D399; font-size: 18px; font-weight: bold; }"
+  ".kpi-am { color: #FBBF24; font-size: 18px; font-weight: bold; }"
+  ".kpi-lbl { color: #94A3B8; font-size: 12px; }"
+  ".section-title { color: #FFFFFF; font-size: 18px; font-weight: bold; }"
+  ".section-sub { color: #CBD5E1; font-size: 12px; }"
+  ".splash-title { color: #FFFFFF; font-size: 24px; font-weight: bold; }"
+  ".splash-cd { color: #FB7185; font-size: 20px; font-weight: bold; }"
+  "button { background-image: none; background-color: #191E2B; color: #F8FAFC; border: 1px solid #334155; border-radius: 9px; padding: 8px 12px; font-size: 13px; font-weight: 600; min-height: 36px; }"
+  "button:hover { background-color: #232A3B; border-color: #E11D48; }"
+  "button.btn-red { background-image: none; background-color: #E11D48; color: #FFFFFF; border: 1px solid #FB7185; }"
+  "button.btn-red:hover { background-color: #BE123C; }"
+  "button.rec-btn-em { background-image: none; background-color: #059669; color: #FFFFFF; border: 1px solid #34D399; }"
   "button.rec-btn-em:hover { background-color: #047857; }"
-  "button.rec-btn-am { background-image: none; background-color: #B45309; color: #FFFFFF; border: 1px solid #F59E0B; }"
-  "button.rec-btn-am:hover { background-color: #92400E; }"
-  "button.rec-btn-cr { background-image: none; background-color: #991B1B; color: #FFFFFF; border: 1px solid #EF4444; }"
-  "button.rec-btn-cr:hover { background-color: #7F1D1D; }"
-  "button.nav-btn { background-color: transparent; border: 1px solid transparent; padding: 6px 7px; font-size: 11px; color: #D4D4D8; }"
-  "button.nav-btn:hover { background-color: #1C1C24; border-color: #3F3F46; }"
-  "button.nav-active { background-color: #2A0D10; border: 1px solid #DC2626; color: #FFFFFF; }"
-  "entry, combobox button { background-color: #14141A; color: #F4F4F5; border: 1px solid #3F3F46; border-radius: 6px; padding: 5px 8px; font-size: 12px; }"
-  "textview, textview text { background-color: #070709; color: #E4E4E7; font-family: monospace; font-size: 12px; }"
-  "textview.rec-log, textview.rec-log text { background-color: #030607; color: #6EE7B7; font-family: monospace; font-size: 12px; }"
-  "treeview { background-color: #0D0D11; color: #E4E4E7; }"
-  "treeview:selected { background-color: #991B1B; color: #FFFFFF; }"
-  "progressbar trough { background-color: #1F1F27; border-radius: 6px; min-height: 16px; border: 1px solid #3F3F46; }"
-  "progressbar progress { background-image: none; background-color: #DC2626; border-radius: 6px; min-height: 16px; }"
-  "progressbar.rec-prog progress { background-image: none; background-color: #10B981; border-radius: 6px; min-height: 16px; }"
-  "label { color: #F4F4F5; }"
-  "checkbutton label { color: #D4D4D8; font-size: 11px; }";
+  "button.rec-btn-am { background-image: none; background-color: #D97706; color: #FFFFFF; border: 1px solid #FBBF24; }"
+  "button.rec-btn-am:hover { background-color: #B45309; }"
+  "button.rec-btn-cr { background-image: none; background-color: #9F1239; color: #FFFFFF; border: 1px solid #FB7185; }"
+  "button.rec-btn-cr:hover { background-color: #881337; }"
+  "button.nav-btn { background-color: transparent; border: 1px solid transparent; border-radius: 9px; padding: 8px 10px; font-size: 12.5px; color: #CBD5E1; min-height: 34px; }"
+  "button.nav-btn:hover { background-color: #181D29; border-color: #334155; color: #FFFFFF; }"
+  "button.nav-active { background-color: #32101A; border: 1px solid #E11D48; color: #FFFFFF; font-weight: bold; }"
+  "entry, combobox button { background-color: #11151F; color: #F8FAFC; border: 1px solid #334155; border-radius: 8px; padding: 7px 10px; font-size: 13px; }"
+  "textview, textview text { background-color: #080A0F; color: #F1F5F9; font-family: 'JetBrains Mono', 'DejaVu Sans Mono', monospace; font-size: 13px; }"
+  "textview.rec-log, textview.rec-log text { background-color: #04090B; color: #6EE7B7; font-family: 'JetBrains Mono', 'DejaVu Sans Mono', monospace; font-size: 13px; }"
+  "treeview { background-color: #0D1017; color: #F1F5F9; font-size: 12.5px; }"
+  "treeview:selected { background-color: #BE123C; color: #FFFFFF; }"
+  "progressbar trough { background-color: #1A1F2C; border-radius: 8px; min-height: 18px; border: 1px solid #334155; }"
+  "progressbar progress { background-image: none; background-color: #E11D48; border-radius: 8px; min-height: 18px; }"
+  "progressbar.rec-prog progress { background-image: none; background-color: #10B981; border-radius: 8px; min-height: 18px; }"
+  "label { color: #F8FAFC; }"
+  "checkbutton label { color: #CBD5E1; font-size: 12px; }";
 
 /* Widgets */
 static GtkWidget *g_root_stack = NULL, *g_page_stack = NULL;
@@ -119,11 +119,27 @@ static char g_selected_script_path[512] = "";
 typedef struct { char *text; int pct; int kind; } UiMsg; /* kind: 0=log, 1=prog, 2=busy, 3=bat */
 
 static void append_tv_line(GtkWidget *tv, const char *txt) {
-    if (!tv || !GTK_IS_TEXT_VIEW(tv)) return;
+    if (!tv || !GTK_IS_TEXT_VIEW(tv) || !txt) return;
     GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv));
+    GtkTextTagTable *tt = gtk_text_buffer_get_tag_table(buf);
+    if (!gtk_text_tag_table_lookup(tt, "t_err")) {
+        gtk_text_buffer_create_tag(buf, "t_err",  "foreground", "#FB7185", "weight", PANGO_WEIGHT_BOLD, NULL);
+        gtk_text_buffer_create_tag(buf, "t_ok",   "foreground", "#34D399", "weight", PANGO_WEIGHT_BOLD, NULL);
+        gtk_text_buffer_create_tag(buf, "t_warn", "foreground", "#FBBF24", "weight", PANGO_WEIGHT_BOLD, NULL);
+        gtk_text_buffer_create_tag(buf, "t_head", "foreground", "#38BDF8", "weight", PANGO_WEIGHT_BOLD, NULL);
+        gtk_text_buffer_create_tag(buf, "t_dim",  "foreground", "#64748B", NULL);
+    }
+    const char *tag = NULL;
+    if (strstr(txt, "[FAIL]") || strstr(txt, "[ERR") || strstr(txt, "Write error") || strstr(txt, "I/O error") || strstr(txt, "CRITICAL") || strstr(txt, "Input/output error")) tag = "t_err";
+    else if (strstr(txt, "[PASS]") || strstr(txt, "[OK]") || strstr(txt, "[DONE]") || strstr(txt, "PASSED") || strstr(txt, "HEALTHY")) tag = "t_ok";
+    else if (strstr(txt, "[WARN]") || strstr(txt, "VERDICT") || strstr(txt, "LOCKED") || strstr(txt, "FROZEN") || strstr(txt, "STABILIZE") || strstr(txt, "SAFE MODE")) tag = "t_warn";
+    else if (strstr(txt, "===") || strstr(txt, "[SURFACE]") || strstr(txt, "[ATA]") || strstr(txt, "[HW")) tag = "t_head";
+    else if (strstr(txt, "────")) tag = "t_dim";
+
     GtkTextIter end;
     gtk_text_buffer_get_end_iter(buf, &end);
-    gtk_text_buffer_insert(buf, &end, txt, -1);
+    if (tag) gtk_text_buffer_insert_with_tags_by_name(buf, &end, txt, -1, tag, NULL);
+    else gtk_text_buffer_insert(buf, &end, txt, -1);
     gtk_text_buffer_insert(buf, &end, "\n", -1);
     GtkTextMark *mark = gtk_text_buffer_get_insert(buf);
     gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(tv), mark, 0.0, TRUE, 0.0, 1.0);
@@ -918,6 +934,90 @@ static void on_sata_diag(GtkWidget *w, gpointer d) {
         "for f in /sys/class/ata_link/*/sata_spd; do [ -f \"$f\" ] && echo \"$f: $(cat \"$f\")\"; done; "
         "echo '=== RECENT KERNEL SATA/AHCI ERRORS ==='; "
         "dmesg 2>/dev/null | grep -iE 'ata[0-9]|SATA link|failed to IDENTIFY|COMRESET|I/O error' | tail -n 20 || true");
+}
+
+/* ===== Built-In Controller-Level ATA Hardware Reset & Direct LBA Write Probe ===== */
+static void on_hw_ata_full_probe(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد من الشريط العلوي أولاً.", NULL); return; }
+    char cmd[1600];
+    snprintf(cmd, sizeof(cmd),
+        "echo '=== [ATA HARDWARE PROBE] %s ==='; "
+        "echo \"[RO Flag] blockdev --getro = $(blockdev --getro \"%s\" 2>&1)\"; "
+        "hdparm -I \"%s\" 2>&1 | grep -iE 'Model|Firmware|frozen|locked|enabled|supported|erase|SANITIZE|HPA|WRITE' | head -n 28 || true; "
+        "echo '=== HPA (Max Native Sectors) ==='; hdparm -N \"%s\" 2>&1 || true; "
+        "echo '=== DCO (Device Config Overlay) ==='; hdparm --dco-identify \"%s\" 2>&1 | head -n 10 || true; "
+        "echo '=== Kernel Write-Protect / I/O Events ==='; dmesg 2>/dev/null | grep -iE \"$(basename %s)|Write Protect|I/O error|critical|medium\" | tail -n 12 || true",
+        dr->path, dr->path, dr->path, dr->path, dr->path, dr->path);
+    launch_cmd(cmd);
+}
+
+static void on_hw_write_probe(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد من الشريط العلوي أولاً.", NULL); return; }
+    if (dr->is_os_disk) { log_msg(g_lang ? "[PROTECTED] OS disk blocked!" : "[حماية] مرفوض! ده هارد النظام (OS).", NULL); return; }
+    GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(g_main_win), GTK_DIALOG_MODAL,
+        GTK_MESSAGE_WARNING, GTK_BUTTONS_YES_NO,
+        g_lang ? "Direct O_DIRECT write test at 0 / 4GB / 8GB / Mid / End on %s (writes 1MB zeros at probe offsets). Continue?"
+               : "فحص كتابة مباشر O_DIRECT عند 0 / 4GB / 8GB / المنتصف / النهاية على %s (يكتب 1MB أصفار في مناطق الفحص). متابعة؟",
+        dr->path);
+    int r = gtk_dialog_run(GTK_DIALOG(dlg)); gtk_widget_destroy(dlg);
+    if (r != GTK_RESPONSE_YES) return;
+    char cmd[1800];
+    snprintf(cmd, sizeof(cmd),
+        "D=\"%s\"; SZ_MB=$(( $(blockdev --getsz \"$D\") / 2048 )); FAIL=0; OK=0; "
+        "echo \"=== [HW WRITE PROBE] $D ($SZ_MB MB) ===\"; "
+        "for OFF in 0 4096 8192 $((SZ_MB/2)) $((SZ_MB>64 ? SZ_MB-32 : 0)); do "
+        "  if [ $OFF -ge $SZ_MB ]; then continue; fi; "
+        "  if dd if=/dev/zero of=\"$D\" bs=1M count=1 seek=$OFF oflag=direct conv=fsync status=none 2>/dev/null; then "
+        "    echo \"[OK] Direct write succeeded at ${OFF} MiB\"; OK=$((OK+1)); "
+        "  else echo \"[FAIL] Write error (EIO) at ${OFF} MiB\"; FAIL=$((FAIL+1)); fi; "
+        "done; "
+        "if [ $OK -eq 0 ] && [ $FAIL -gt 0 ]; then "
+        "  echo 'VERDICT: LOCKED_ALL — Controller rejected EVERY direct write across the entire SSD (Hardware Read-Only / FTL Panic / NAND EOL)!'; "
+        "elif [ $OK -gt 0 ] && [ $FAIL -gt 0 ]; then "
+        "  echo 'VERDICT: PARTIAL_DAMAGE — Some zones still write cleanly! Use Cut GB / Skip damaged start or tail.'; "
+        "else echo 'VERDICT: WRITABLE — Direct writes work cleanly!'; fi",
+        dr->path);
+    launch_cmd(cmd);
+}
+
+static void on_hw_sanitize_erase(GtkWidget *w, gpointer d) {
+    (void)w; (void)d;
+    GeniusDriveInfo *dr = get_sel_drive();
+    if (!dr) { log_msg(g_lang ? "[WARN] Select a drive first." : "[تنبيه] اختر هارد من الشريط العلوي أولاً.", NULL); return; }
+    if (dr->is_os_disk) { log_msg(g_lang ? "[PROTECTED] OS disk blocked!" : "[حماية] مرفوض! ده هارد النظام (OS).", NULL); return; }
+    GtkWidget *dlg = gtk_message_dialog_new(GTK_WINDOW(g_main_win), GTK_DIALOG_MODAL,
+        GTK_MESSAGE_WARNING, GTK_BUTTONS_YES_NO,
+        g_lang ? "Run CONTROLLER-LEVEL HARDWARE RESET (Sanitize / Secure Discard / ATA Enhanced Security Erase) on %s? WIPES ALL DATA!"
+               : "تشغيل إعادة ضبط المصنع العتادية للكنترولر (Sanitize / Secure Discard / ATA Security Erase) على %s؟ يمسح كل البيانات!",
+        dr->path);
+    int r = gtk_dialog_run(GTK_DIALOG(dlg)); gtk_widget_destroy(dlg);
+    if (r != GTK_RESPONSE_YES) return;
+    GtkWidget *dlg2 = gtk_message_dialog_new(GTK_WINDOW(g_main_win), GTK_DIALOG_MODAL,
+        GTK_MESSAGE_WARNING, GTK_BUTTONS_YES_NO,
+        g_lang ? "FINAL CONFIRMATION: Send raw hardware erase commands to %s?" : "تأكيد أخير: إرسال أوامر المسح العتادية المباشرة لـ %s؟", dr->path);
+    int r2 = gtk_dialog_run(GTK_DIALOG(dlg2)); gtk_widget_destroy(dlg2);
+    if (r2 != GTK_RESPONSE_YES) return;
+    char cmd[2200];
+    snprintf(cmd, sizeof(cmd),
+        "D=\"%s\"; umount \"$D\"?* 2>/dev/null || true; blockdev --setrw \"$D\" 2>/dev/null || true; "
+        "echo '=== [1/4] Trying blkdiscard (Controller Secure/TRIM Reset) ==='; "
+        "blkdiscard -f -v \"$D\" 2>&1 || true; "
+        "echo '=== [2/4] Trying NVMe Sanitize (if NVMe) ==='; "
+        "if echo \"$D\" | grep -q nvme; then nvme sanitize \"$D\" --sanact=2 2>&1 || nvme format \"$D\" --ses=1 --force 2>&1 || true; fi; "
+        "echo '=== [3/4] Trying ATA Sanitize Block Erase (hdparm) ==='; "
+        "hdparm --yes-i-know-what-i-am-doing --sanitize-block-erase \"$D\" 2>&1 || true; "
+        "echo '=== [4/4] Trying ATA Security Erase Enhanced (if NOT frozen) ==='; "
+        "if hdparm -I \"$D\" 2>/dev/null | grep -q 'not[[:space:]]*frozen'; then "
+        "  hdparm --user-master u --security-set-pass GENIUS \"$D\" 2>&1 && hdparm --user-master u --security-erase-enhanced GENIUS \"$D\" 2>&1 || hdparm --user-master u --security-erase GENIUS \"$D\" 2>&1 || true; "
+        "else echo '[WARN] Drive is FROZEN by BIOS! Suspend PC 5s (or hot-unplug SATA power 2s) then retry this button.'; fi; "
+        "echo '=== Final Test Write at 0 MiB ==='; "
+        "dd if=/dev/zero of=\"$D\" bs=1M count=1 oflag=direct conv=fsync status=none 2>&1 && echo '[PASS] DRIVE UNLOCKED & WRITABLE NOW!' || echo '[FAIL] Controller still refuses writes (permanent hardware Read-Only lock / NAND EOL).'",
+        dr->path);
+    launch_cmd(cmd);
 }
 
 /* ===== Safe Mode / ROM Mode / Board Short-Pin Callbacks ===== */
@@ -1873,7 +1973,12 @@ static void match_linux_db(const char *hay, int lang, const char **ctrl, const c
         *ctrl = "SanDisk / WD In-House (or Monolith USB)";
         *pcb  = lang ? "Printed on PCB (SATA/USB does not transmit silkscreen #)" : "مطبوع على البوردة (الـ SATA/USB لا ينقل رقم الطباعة)";
         *fault = lang ? "Check Amnesia/RO (forgets partition after replug = FTL Read-Only / NAND EOL!)" : "افحص عطل نسيان التقسيم (لو بيرجع زي الأول بعد الفصل = FTL Read-Only أو تآكل NAND!)";
-        *btns  = lang ? "[Auto Repair] -> 1) Write Test -> Unplug 5s -> 2) Check | [FW/Health] -> SMART" : "[التصليح التلقائي] -> 1) اكتب بصمة -> افصل 5ث -> 2) فحص | [السوفت/الهيلث] -> SMART";
+        *btns  = lang ? "[Auto Repair] -> 1) Write Test -> 2) Check | [FW/Health] -> ATA Hardware Reset" : "[التصليح التلقائي] -> 1) اكتب بصمة -> 2) فحص | [السوفت/الهيلث] -> إعادة ضبط عتادية ATA";
+    } else if (strstr(low, "liteon") || strstr(low, "128m3s") || strstr(low, "wqda") || strstr(low, "plextor")) {
+        *ctrl = "Marvell 88SS9174 / 88SS9187 (Lite-On)";
+        *pcb  = lang ? "Printed on PCB (direct SATA strongly recommended)" : "مطبوع على البوردة (يُفضّل التوصيل SATA مباشر)";
+        *fault = lang ? "Check raw Wear_Leveling_Count + Read-Only FTL lock (partitions snap back / EIO 0 MiB)" : "افحص عداد Wear الخام + قفل Read-Only (البارتشنات بترجع / EIO عند 0 MiB)";
+        *btns  = lang ? "[FW/Health] -> LBA Write Probe -> ATA Probe -> ATA Hardware Reset" : "[السوفت/الهيلث] -> فحص كتابة 5 مناطق -> فحص ATA -> إعادة ضبط عتادية";
     } else if (strstr(low, "sm2258") || strstr(low, "sm2259") || strstr(low, "su650") || strstr(low, "bx500")) {
         *ctrl = "Silicon Motion SM2258XT / SM2259XT";
         *pcb  = lang ? "Printed on PCB near R/ROM pads" : "مطبوع على البوردة بجوار نقطتي R/ROM";
@@ -2652,6 +2757,9 @@ int main(int argc, char **argv) {
     gtk_grid_attach(GTK_GRID(g4), make_cls_btn_bi("تثبيت عمر SSD (حجز 10% OP)", "SSD Stabilize (10% OP Reserve)", G_CALLBACK(on_ssd_op10), "rec-btn-am"), 1, 6, 1, 1);
     gtk_grid_attach(GTK_GRID(g4), make_btn_bi("إصلاح Pending بالتصفير (تأكيد مزدوج)", "Zero-Remap Pending Sectors (Confirm)", G_CALLBACK(on_badsec_remap), 1), 0, 7, 1, 1);
     gtk_grid_attach(GTK_GRID(g4), make_btn_bi("فحص SATA/AHCI/Link Speed الداخلي", "Internal SATA/AHCI Diagnostics", G_CALLBACK(on_sata_diag), 0), 1, 7, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_cls_btn_bi("فحص قفل ATA / Frozen / HPA / DCO", "ATA Lock / Frozen / HPA / DCO Probe", G_CALLBACK(on_hw_ata_full_probe), "rec-btn-em"), 0, 8, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_cls_btn_bi("فحص الكتابة المباشرة (0/4/8GB/وسط/نهاية)", "Direct Write Probe (0/4/8GB/Mid/End)", G_CALLBACK(on_hw_write_probe), "rec-btn-am"), 1, 8, 1, 1);
+    gtk_grid_attach(GTK_GRID(g4), make_cls_btn_bi("إعادة ضبط المصنع العتادية (Sanitize / Security Erase)", "Controller Hardware Reset (Sanitize / Security Erase)", G_CALLBACK(on_hw_sanitize_erase), "rec-btn-cr"), 0, 9, 2, 1);
     gtk_box_pack_start(GTK_BOX(p_fw), g4, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(g_page_stack), p_fw, "fw");
 
@@ -2826,10 +2934,16 @@ int main(int argc, char **argv) {
     gtk_label_set_xalign(GTK_LABEL(g_status), g_lang ? 0.0 : 1.0);
     gtk_box_pack_start(GTK_BOX(bot_box), g_status, FALSE, FALSE, 0);
     GtkWidget *log_scroll = gtk_scrolled_window_new(NULL, NULL);
-    gtk_widget_set_size_request(log_scroll, -1, 185);
+    gtk_widget_set_size_request(log_scroll, -1, 210);
     g_log_view = gtk_text_view_new();
     gtk_text_view_set_editable(GTK_TEXT_VIEW(g_log_view), FALSE);
     gtk_text_view_set_monospace(GTK_TEXT_VIEW(g_log_view), TRUE);
+    gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(g_log_view), GTK_WRAP_WORD_CHAR);
+    gtk_text_view_set_left_margin(GTK_TEXT_VIEW(g_log_view), 14);
+    gtk_text_view_set_right_margin(GTK_TEXT_VIEW(g_log_view), 14);
+    gtk_text_view_set_top_margin(GTK_TEXT_VIEW(g_log_view), 10);
+    gtk_text_view_set_bottom_margin(GTK_TEXT_VIEW(g_log_view), 10);
+    gtk_text_view_set_pixels_below_lines(GTK_TEXT_VIEW(g_log_view), 3);
     gtk_container_add(GTK_CONTAINER(log_scroll), g_log_view);
     gtk_box_pack_start(GTK_BOX(bot_box), log_scroll, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(content_v), bot_box, FALSE, TRUE, 0);
